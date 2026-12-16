@@ -234,6 +234,11 @@ def render_tracking(video, klip, ass, out):
          "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     trek, id_berikut, target, calon, hitung_calon = {}, 0, None, None, 0
+    # pembicara barengan: TAHAN di pembicara dominan, jangan loncat-loncat.
+    # Ganti target hanya bila calon jelas lebih dominan (skor >2,2x) secara
+    # konsisten >=20 frame DAN target sekarang sudah ditahan >=2,5 dtk.
+    # Bila keduanya sama-sama aktif terus, agent memakai --multicam (2-up).
+    target_sejak, ganti_pembicara, frame_barengan = 0.0, 0, 0
     crop_cx, abu_prev = 0.5, None
     # anti-jitter eksplisit: dead zone, batas kecepatan+akselerasi geser
     DEAD_ZONE = 0.035          # wajah di zona aman ini -> crop DIAM
@@ -279,14 +284,22 @@ def render_tracking(video, klip, ass, out):
         if trek:
             skor = {tid: (tr["gerak"] + 2.0) * tr["w"] * 10 for tid, tr in trek.items()}
             terbaik = max(skor, key=skor.get)
+            aktif = [tid for tid, tr in trek.items() if tr["gerak"] > 1.0]
+            if len(aktif) >= 2:
+                frame_barengan += 1  # dua pembicara bicara bersamaan
             if target not in trek:
                 target, calon, hitung_calon = terbaik, None, 0
-            elif terbaik != target and skor[terbaik] > skor[target] * 1.6:
-                # ganti pembicara hanya bila konsisten (anti lompat-lompat)
+                target_sejak = t
+            elif (terbaik != target and skor[terbaik] > skor[target] * 2.2
+                  and t - target_sejak >= 2.5):
+                # calon harus JELAS lebih dominan + konsisten; saat barengan
+                # skor mirip-mirip sehingga crop tahan di dominan, tidak
+                # loncat-loncat bolak-balik
                 hitung_calon = hitung_calon + 1 if calon == terbaik else 1
                 calon = terbaik
-                if hitung_calon >= 8:
+                if hitung_calon >= 20:
                     target, calon, hitung_calon = terbaik, None, 0
+                    target_sejak, ganti_pembicara = t, ganti_pembicara + 1
             else:
                 calon, hitung_calon = None, 0
             tujuan = trek[target]["cx"]
@@ -298,6 +311,7 @@ def render_tracking(video, klip, ass, out):
             if beda_frame > 28 and abs(selisih) > 0.12:
                 crop_cx, kecepatan = tujuan, 0.0
                 cut_terdeteksi += 1
+                target_sejak = t
             elif abs(selisih) <= DEAD_ZONE:
                 # dead zone: pembicara bergerak kecil -> crop diam, anti-getar
                 kecepatan *= 0.5
@@ -330,6 +344,8 @@ def render_tracking(video, klip, ass, out):
                  "crop_min": float(min((c for _, c in crop_per_detik), default=0.5)),
                  "crop_max": float(max((c for _, c in crop_per_detik), default=0.5)),
                  "cut_terdeteksi": cut_terdeteksi,
+                 "ganti_pembicara": ganti_pembicara,
+                 "frame_pembicara_barengan": frame_barengan,
                  "jitter_rata_per_frame": round(float(sum(jitter) / len(jitter)), 5) if jitter else 0,
                  "jitter_maks_per_frame": round(float(max(jitter)), 5) if jitter else 0}
     return ff.returncode == 0, statistik
