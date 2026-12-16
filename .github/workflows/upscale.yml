@@ -1,7 +1,8 @@
 name: Upscale Clipmuse (Real-ESRGAN)
 
 # Upscale klip hasil Clipmuse di runner GitHub Actions (CPU, gratis).
-# Mesin: Real-ESRGAN (xinntao) PyTorch CPU, model video ringan.
+# Mesin: Real-ESRGAN (xinntao) PyTorch CPU via spandrel, model video ringan.
+# Frame dipecah ke 10 job paralel (matrix) biar tidak lambat di satu runner.
 # Catatan: realesrgan-ncnn-vulkan wajib GPU; di runner CPU hasilnya frame
 # hitam lewat Vulkan software, jadi jalur resmi Clipmuse adalah PyTorch CPU.
 on:
@@ -25,40 +26,53 @@ on:
         options: ["realesr-animevideov3", "RealESRGAN_x4plus"]
 
 jobs:
+  siapkan:
+    runs-on: ubuntu-latest
+    outputs:
+      fps: ${{ steps.info.outputs.fps }}
+    steps:
+      - name: Pasang ffmpeg, unduh klip, pecah frame
+        id: info
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg curl
+          curl -L -o input.mp4 "${{ inputs.video_url }}"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration -of default=noprint_wrappers=1 input.mp4
+          FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 input.mp4)
+          echo "fps=$FPS" >> "$GITHUB_OUTPUT"
+          mkdir -p frames_in
+          ffmpeg -y -v error -i input.mp4 -vsync 0 frames_in/frame_%06d.png
+          ffmpeg -y -v error -i input.mp4 -vn -c:a copy audio.m4a || ffmpeg -y -v error -i input.mp4 -vn -c:a aac audio.m4a
+          ls frames_in | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bahan-upscale
+          path: |
+            frames_in
+            audio.m4a
+          retention-days: 1
+
   upscale:
+    needs: siapkan
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
-      - name: Pasang ffmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg curl
-
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahan-upscale
       - name: Pasang Real-ESRGAN CPU
         run: |
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -q spandrel opencv-python-headless numpy
           curl -L -o model.pth "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/${{ inputs.model }}.pth"
-          ls -la model.pth
-
-      - name: Unduh klip
-        run: |
-          curl -L -o input.mp4 "${{ inputs.video_url }}"
-          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration -of default=noprint_wrappers=1 input.mp4
-
-      - name: Pecah frame + audio
-        run: |
-          mkdir -p frames_in frames_out
-          FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 input.mp4)
-          echo "FPS=$FPS" >> "$GITHUB_ENV"
-          ffmpeg -y -v error -i input.mp4 -vsync 0 frames_in/frame_%06d.png
-          ffmpeg -y -v error -i input.mp4 -vn -c:a copy audio.m4a || ffmpeg -y -v error -i input.mp4 -vn -c:a aac audio.m4a
-          ls frames_in | wc -l
-
-      - name: Upscale frame (Real-ESRGAN CPU)
+      - name: Upscale shard ${{ matrix.shard }}
         env:
           SCALE: ${{ inputs.scale }}
-          MODEL: ${{ inputs.model }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: "10"
         run: |
           cat > upscale.py <<'PY'
           import glob, os, time
@@ -68,10 +82,10 @@ jobs:
           from spandrel import ModelLoader
 
           scale = int(os.environ["SCALE"])
+          shard = int(os.environ["SHARD"]); shards = int(os.environ["SHARDS"])
           torch.set_num_threads(os.cpu_count() or 4)
           desc = ModelLoader().load_from_file("model.pth")
-          model = desc.model.eval()
-          netscale = desc.scale
+          model = desc.model.eval(); netscale = desc.scale
           print("model scale bawaan:", netscale, flush=True)
 
           def upscale_tile(img):
@@ -81,7 +95,7 @@ jobs:
               out = y.squeeze(0).permute(1, 2, 0).clamp(0, 1).mul(255).byte().numpy()
               return out[:, :, ::-1]
 
-          def upscale(img, tile=256, pad=16):
+          def upscale(img, tile=384, pad=16):
               h, w = img.shape[:2]
               out = np.zeros((h * netscale, w * netscale, 3), dtype=np.uint8)
               for y0 in range(0, h, tile):
@@ -97,30 +111,50 @@ jobs:
                   out = cv2.resize(out, (w * scale, h * scale), interpolation=cv2.INTER_LANCZOS4)
               return out
 
-          frames = sorted(glob.glob("frames_in/*.png"))
+          os.makedirs("frames_out", exist_ok=True)
+          frames = sorted(glob.glob("frames_in/*.png"))[shard::shards]
+          print(f"shard {shard}: {len(frames)} frame", flush=True)
           t0 = time.time()
           for i, path in enumerate(frames, 1):
               img = cv2.imread(path, cv2.IMREAD_COLOR)
               cv2.imwrite("frames_out/" + os.path.basename(path), upscale(img))
-              if i % 25 == 0 or i == len(frames):
+              if i % 10 == 0 or i == len(frames):
                   print(f"{i}/{len(frames)} frame, {time.time()-t0:.0f} dtk", flush=True)
           PY
           time python3 upscale.py
           ls frames_out | wc -l
-          MID=$(ls frames_out/*.png | sed -n '125p')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-upscale-${{ matrix.shard }}
+          path: frames_out
+          retention-days: 1
+
+  gabung:
+    needs: [siapkan, upscale]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bahan-upscale
+          path: bahan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-upscale-*
+          path: shards
+          merge-multiple: true
+      - name: Gabung lagi jadi video + gerbang anti-frame-hitam
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ls shards | wc -l
+          MID=$(ls shards/*.png | sed -n '125p')
           MEAN=$(ffmpeg -v info -i "$MID" -vf signalstats -f null - 2>&1 | grep -o 'YAVG:[0-9.]*' | tail -1 | cut -d: -f2)
           echo "YAVG frame tengah: $MEAN"
           awk -v m="$MEAN" 'BEGIN{exit !(m>5)}' || { echo "FRAME HITAM - upscale gagal"; exit 1; }
-
-      - name: Gabung lagi jadi video
-        run: |
-          ffmpeg -y -v error -framerate "$FPS" -i frames_out/frame_%06d.png -i audio.m4a \
+          ffmpeg -y -v error -framerate "${{ needs.siapkan.outputs.fps }}" -i shards/frame_%06d.png -i bahan/audio.m4a \
             -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -c:a copy -shortest \
             -movflags +faststart klip-upscale-${{ inputs.scale }}x.mp4
           ffprobe -v error -show_entries stream=width,height -show_entries format=duration,size -of default=noprint_wrappers=1 klip-upscale-${{ inputs.scale }}x.mp4
-
-      - name: Upload artifact hasil
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: klip-upscale-${{ inputs.scale }}x
           path: klip-upscale-${{ inputs.scale }}x.mp4
