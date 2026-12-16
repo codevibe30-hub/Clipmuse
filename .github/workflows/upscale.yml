@@ -1,7 +1,9 @@
 name: Upscale Clipmuse (Real-ESRGAN)
 
 # Upscale klip hasil Clipmuse di runner GitHub Actions (CPU, gratis).
-# Otak tetap agent: agent memicu workflow ini, menunggu, lalu menarik artifact.
+# Mesin: Real-ESRGAN (xinntao) PyTorch CPU, model video ringan.
+# Catatan: realesrgan-ncnn-vulkan wajib GPU; di runner CPU hasilnya frame
+# hitam lewat Vulkan software, jadi jalur resmi Clipmuse adalah PyTorch CPU.
 on:
   workflow_dispatch:
     inputs:
@@ -16,30 +18,28 @@ on:
         type: choice
         options: ["2", "3", "4"]
       model:
-        description: "Model Real-ESRGAN ncnn"
+        description: "Model Real-ESRGAN"
         required: false
         default: "realesr-animevideov3"
         type: choice
-        options: ["realesr-animevideov3", "realesrgan-x4plus", "realesrgan-x4plus-anime"]
+        options: ["realesr-animevideov3", "RealESRGAN_x4plus"]
 
 jobs:
   upscale:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-      - name: Pasang ffmpeg + Vulkan software (CPU)
+      - name: Pasang ffmpeg
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg unzip curl
+          sudo apt-get install -y -qq ffmpeg curl
 
-      - name: Unduh Real-ESRGAN-ncnn-vulkan (xinntao, gratis)
+      - name: Pasang Real-ESRGAN CPU
         run: |
-          curl -L -o realesrgan.zip https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/download/v0.2.0/realesrgan-ncnn-vulkan-v0.2.0-ubuntu.zip
-          unzip -q realesrgan.zip -d realesrgan-unzip
-          BIN=$(find realesrgan-unzip -name realesrgan-ncnn-vulkan -type f | head -1)
-          cp -r "$(dirname "$BIN")" realesrgan
-          chmod +x realesrgan/realesrgan-ncnn-vulkan
-          ls realesrgan realesrgan/models | head -30
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q basicsr realesrgan opencv-python-headless
+          curl -L -o model.pth "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/${{ inputs.model }}.pth"
+          ls -la model.pth
 
       - name: Unduh klip
         run: |
@@ -55,14 +55,42 @@ jobs:
           ffmpeg -y -v error -i input.mp4 -vn -c:a copy audio.m4a || ffmpeg -y -v error -i input.mp4 -vn -c:a aac audio.m4a
           ls frames_in | wc -l
 
-      - name: Upscale frame (Real-ESRGAN)
+      - name: Upscale frame (Real-ESRGAN CPU)
+        env:
+          SCALE: ${{ inputs.scale }}
+          MODEL: ${{ inputs.model }}
         run: |
-          time ./realesrgan/realesrgan-ncnn-vulkan \
-            -i frames_in -o frames_out \
-            -n "${{ inputs.model }}" -s "${{ inputs.scale }}" \
-            -t 256 -j 2:2:2 -g -1 -f png
+          cat > upscale.py <<'PY'
+          import glob, os, time
+          import cv2
+          from basicsr.archs.rrdbnet_arch import RRDBNet
+          from realesrgan import RealESRGANer
+          from realesrgan.archs.srvgg_arch import SRVGGNetCompact
+
+          scale = int(os.environ["SCALE"])
+          model_name = os.environ["MODEL"]
+          if model_name == "realesr-animevideov3":
+              model = SRVGGNetCompact(num_in_ch=3, num_out_ch=3, num_feat=64,
+                                      num_conv=16, upscale=4, act_type="prelu")
+              netscale = 4
+          else:
+              model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64,
+                              num_block=23, num_grow_ch=32, scale=4)
+              netscale = 4
+          upsampler = RealESRGANer(scale=netscale, model_path="model.pth",
+                                   model=model, tile=256, tile_pad=10,
+                                   pre_pad=0, half=False, device="cpu")
+          frames = sorted(glob.glob("frames_in/*.png"))
+          t0 = time.time()
+          for i, path in enumerate(frames, 1):
+              img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+              out, _ = upsampler.enhance(img, outscale=scale)
+              cv2.imwrite("frames_out/" + os.path.basename(path), out)
+              if i % 25 == 0 or i == len(frames):
+                  print(f"{i}/{len(frames)} frame, {time.time()-t0:.0f} dtk", flush=True)
+          PY
+          time python3 upscale.py
           ls frames_out | wc -l
-          # Gerbang anti-frame-hitam: rata-rata terang frame tengah wajib > 5
           MID=$(ls frames_out/*.png | sed -n '125p')
           MEAN=$(ffmpeg -v info -i "$MID" -vf signalstats -f null - 2>&1 | grep -o 'YAVG:[0-9.]*' | tail -1 | cut -d: -f2)
           echo "YAVG frame tengah: $MEAN"
