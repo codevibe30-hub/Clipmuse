@@ -143,3 +143,46 @@ Caption di props memakai tipe `Caption` @remotion/captions (per kata, startMs/en
 Catatan render: URL YouTube langsung sering kena blok bot di runner GitHub
 ("Sign in to confirm you're not a bot"). Jalur terbukti: taruh klip mentah
 sebagai asset release repo, picu workflow dengan URL asset itu + mulai=0 selesai=0.
+
+## Mode podcast lanjutan (podcast_lanjut.py)
+
+### `--mode podcast-dekat` — 2 pembicara duduk berdekatan, satu shot
+
+Pakai bila dua pembicara duduk berdampingan dalam satu frame lebar.
+Aturan switch transisi ke pembicara aktif (wajib):
+
+1. Crop 9:16 **bergeser halus** mengikuti giliran bicara: anti-jitter
+   (dead zone 0,035, EMA posisi wajah, batas kecepatan+akselerasi geser;
+   transisi ganti pembicara lebih cepat tapi tetap halus, tidak lompat).
+2. **Ngomong barengan: tahan di pembicara dominan** (skor gerakan mulut x
+   ukuran wajah). Target hanya berganti bila calon >2,2x lebih dominan,
+   konsisten >=20 frame, dan target sekarang sudah ditahan >=2,5 detik.
+   Crop tidak pernah ping-pong bolak-balik.
+3. **Keduanya sama aktif terus** (pra-pindai script: >=35% sampel dua
+   mulut bergerak bersamaan) → layout **split-screen 2-up** otomatis,
+   bukan crop tunggal yang berpindah-pindah.
+4. **Zoom secukupnya**: lebar crop menyesuaikan ukuran wajah pembicara
+   (target wajah ~20% lebar crop, dibatasi 0,5-1,0x crop 9:16 penuh)
+   supaya wajah tidak terlalu kecil di shot lebar; zoom digeser halus
+   (EMA + batas laju) supaya tidak memompa.
+5. Pindah langsung hanya saat cut shot terdeteksi. Statistik switch
+   (`ganti_pembicara`, `frame_pembicara_barengan`, `crop_per_detik`,
+   `zoom_per_detik`, layout terpilih) masuk laporan — laporkan ke pengguna.
+
+### `--mode podcast-quote` — momen yang bisa dikutip sebagai quote
+
+Kamu sebagai otak HANYA memilih kalimat yang memang **quotable**:
+
+- **Mandiri tanpa konteks**: paham dan kuat berdiri sendiri, tidak
+  bergantung kalimat sebelum/sesudahnya, tidak ada "dia/itu/tadi"
+  yang menggantung.
+- **Hook di kata pertama**: kalimatnya sendiri sudah menarik sejak
+  kata pertama, bukan basa-basi pembuka.
+- **Satu ide utuh**: pernyataan, prinsip, punchline, atau pengakuan
+  yang selesai dalam satu-dua kalimat. Bukan potongan percakapan biasa,
+  bukan tanya-jawab yang butuh lawan bicara.
+- **Pendek**: klip 8-25 detik, mulai tepat di awal kalimat quote,
+  selesai di akhir kalimatnya (boleh tambah reaksi tawa singkat sesudahnya).
+- Di JSON pilihan wajib isi `quote` (kalimat persisnya) + `pembicara`.
+  Script memasang overlay teks quote besar di awal klip dan membuat
+  cover quote (`*-cover-quote.jpg`). Laporkan quote terpilih apa adanya.

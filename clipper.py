@@ -42,15 +42,18 @@ def unduh(sumber, kerja: Path, maks_durasi, tinggi=0):
     if not sumber.startswith("http"):
         return Path(sumber), None, Path(sumber).stem
     fmt = (f"bv*[height<={tinggi}]+ba/b[height<={tinggi}]" if tinggi else "bv*+ba/b")
+    # resolusi tertinggi tetap wajib; di tinggi yang sama pilih codec paling
+    # efisien (AV1) supaya unduhan tidak membengkak 3x tanpa beda resolusi
+    urut = ["-S", "res,vcodec:av01"]
     meta = subprocess.run(
-        ["yt-dlp", "--no-playlist", "-f", fmt,
+        ["yt-dlp", "--no-playlist", "-f", fmt] + urut + [
          "--print", "%(id)s\t%(height)s\t%(title)s", sumber],
         capture_output=True, text=True).stdout.strip().split("\t")
     vid, tinggi_fmt, judul = (meta + ["video", "0", "video"])[:3]
     dasar = f"sumber-{vid}-{tinggi_fmt}p"
     video = kerja / f"{dasar}.mp4"
     if not video.exists():
-        run(["yt-dlp", "--no-playlist", "--ignore-errors", "-f", fmt,
+        run(["yt-dlp", "--no-playlist", "--ignore-errors", "-f", fmt] + urut + [
              "--merge-output-format", "mp4", "--write-auto-subs", "--write-subs",
              "--sub-langs", "id.*,en.*", "--sub-format", "vtt",
              "-o", str(kerja / f"{dasar}.%(ext)s"), sumber])
@@ -115,9 +118,19 @@ def analisis(segs, jumlah, mode="podcast", sinyal_chat=""):
         f"pilih {jumlah} momen paling menarik/viral untuk klip vertikal. "
         + ("Mode gamer: prioritaskan momen reaksi/teriakan/komentar heboh dan lonjakan emosi. "
          if mode == "gamer" else
+         "Mode podcast-quote: HANYA kalimat mandiri yang quotable — kuat tanpa "
+         "konteks, hook di kata pertama, satu ide utuh, bukan potongan percakapan "
+         "biasa; sertakan field quote (kalimat persisnya) dan pembicara. "
+         if mode == "podcast-quote" else
+         "Mode podcast dua pembicara berdekatan: prioritaskan pertukaran giliran "
+         "bicara yang jelas dan punchline; hindari bagian ngomong barengan lama. "
+         if mode == "podcast-dekat" else
          "Mode podcast: prioritaskan hook, punchline, dan insight yang berdiri sendiri. ")
-        + "Syarat: hook kuat di 3 detik pertama, durasi tiap klip 30-60 detik, "
-        "mulai dan selesai di batas kalimat, jangan tumpang tindih. "
+        + ("Syarat: durasi tiap klip 8-25 detik, mulai tepat di awal kalimat quote, "
+           "selesai di akhir kalimatnya, "
+           if mode == "podcast-quote" else
+           "Syarat: hook kuat di 3 detik pertama, durasi tiap klip 30-60 detik, ")
+        + "mulai dan selesai di batas kalimat, jangan tumpang tindih. "
         "Tiap klip sertakan caption publish siap posting (2-3 kalimat, hook di kalimat "
         "pertama, ajakan komentar di akhir) dan 5-8 hashtag. "
         "Sertakan juga hook line pembuka dan judul beda per platform "
@@ -125,7 +138,8 @@ def analisis(segs, jumlah, mode="podcast", sinyal_chat=""):
         + (sinyal_chat + " " if sinyal_chat else "")
         + "Balas HANYA JSON array tanpa markdown: "
         '[{"start":detik,"end":detik,"judul":"judul clickbait jujur","alasan":"kenapa viral",'
-        '"skor":1-100,"hook":"hook line pembuka","judul_tiktok":"...","judul_shorts":"...",'
+        '"skor":1-100,"hook":"hook line pembuka","quote":"kalimat quote persis (mode podcast-quote)",'
+        '"pembicara":"nama pembicara quote","judul_tiktok":"...","judul_shorts":"...",'
         '"judul_reels":"...","caption":"teks postingan siap posting","hashtag":["#shorts","#viral"]}]'
         f"\n\nTRANSKRIP:\n{transkrip[:60000]}")
     key = ""
@@ -363,13 +377,25 @@ def potong(video, segs, klip, hasil: Path, nomor, mode="podcast",
         fitur_lanjut.ass_bilingual(segs, klip["start"], klip["end"], ass, terjemahan)
     else:
         ass_subtitle(segs, klip["start"], klip["end"], ass)
+    if mode == "podcast-quote" and klip.get("quote"):
+        import podcast_lanjut
+        podcast_lanjut.ass_tambah_quote(ass, klip["quote"],
+                                        klip["end"] - klip["start"],
+                                        klip.get("pembicara", ""))
+    if mode == "podcast-dekat":
+        import podcast_lanjut
+        out, info = podcast_lanjut.render_dekat(video, klip, ass, out)
+        klip["podcast_dekat"] = info
+        print(f"  podcast-dekat: {info}")
+        ass.unlink(missing_ok=True)
+        return out
     if multicam and mode == "podcast":
         import fitur_lanjut
         out, info = fitur_lanjut.render_dua_up(video, klip, ass, out)
         klip["multicam"] = info
         ass.unlink(missing_ok=True)
         return out
-    if mode == "podcast":
+    if mode in ("podcast", "podcast-quote"):
         try:
             berhasil, st = render_tracking(video, klip, ass, out)
         except ImportError:
@@ -453,8 +479,10 @@ def main():
     ap.add_argument("--batch", action="store_true",
                     help="batch: satu video panjang jadi 5-10 klip sekaligus "
                          "(default 8; atur dengan --klip)")
-    ap.add_argument("--mode", choices=["podcast", "gamer"], default="podcast",
-                    help="podcast: face tracking pembicara; gamer: gameplay utuh + latar blur")
+    ap.add_argument("--mode", choices=["podcast", "gamer", "podcast-dekat", "podcast-quote"], default="podcast",
+                    help="podcast: face tracking; podcast-dekat: 2 pembicara berdekatan, "
+                         "switch halus/2-up; podcast-quote: momen quotable + overlay "
+                         "quote; gamer: gameplay utuh + latar blur")
     ap.add_argument("--hasil", default="hasil", help="folder keluaran")
     ap.add_argument("--tinggi", type=int, default=0,
                     help="batasi tinggi unduhan (default 0 = resolusi paling tinggi)")
@@ -541,6 +569,10 @@ def main():
         preview = buat_preview(out)
         cover_info = {}
         cover = fitur.buat_cover(out, k.get("judul", f"Klip {i}"), info=cover_info)
+        if args.mode == "podcast-quote" and k.get("quote"):
+            import podcast_lanjut
+            cover = podcast_lanjut.buat_cover_quote(
+                out, k["quote"], pembicara=k.get("pembicara", ""))
         k["cover_info"] = cover_info
         caption_file = fitur.tulis_caption(k, out.with_name(out.stem + "-caption.txt"))
         print(f"Klip {i}: {k['start']:.0f}-{k['end']:.0f}s skor {k.get('skor')} -> {out} "
