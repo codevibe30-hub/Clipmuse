@@ -313,7 +313,7 @@ def render_tracking(video, klip, ass, out):
                 kecepatan += max(-a_maks, min(a_maks, v_tujuan - kecepatan))
                 crop_cx += kecepatan
         if i % int(fps) == 0:
-            crop_per_detik.append((round(t - klip["start"]), round(crop_cx, 3)))
+            crop_per_detik.append((round(t - klip["start"]), round(float(crop_cx), 3)))
         x0 = int(max(0, min(W - lebar_crop, crop_cx * W - lebar_crop / 2)))
         try:
             ff.stdin.write(frame[:, x0:x0 + lebar_crop].tobytes())
@@ -327,11 +327,11 @@ def render_tracking(video, klip, ass, out):
     ff.wait()
     statistik = {"detektor": nama_det, "frame": n, "frame_terdeteksi": frame_terdeteksi,
                  "crop_per_detik": crop_per_detik,
-                 "crop_min": min((c for _, c in crop_per_detik), default=0.5),
-                 "crop_max": max((c for _, c in crop_per_detik), default=0.5),
+                 "crop_min": float(min((c for _, c in crop_per_detik), default=0.5)),
+                 "crop_max": float(max((c for _, c in crop_per_detik), default=0.5)),
                  "cut_terdeteksi": cut_terdeteksi,
-                 "jitter_rata_per_frame": round(sum(jitter) / len(jitter), 5) if jitter else 0,
-                 "jitter_maks_per_frame": round(max(jitter), 5) if jitter else 0}
+                 "jitter_rata_per_frame": round(float(sum(jitter) / len(jitter)), 5) if jitter else 0,
+                 "jitter_maks_per_frame": round(float(max(jitter)), 5) if jitter else 0}
     return ff.returncode == 0, statistik
 
 def potong(video, segs, klip, hasil: Path, nomor, mode="podcast",
