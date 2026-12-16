@@ -108,7 +108,7 @@ def transkrip_whisper(video):
         sys.exit("Tidak ada subtitle bawaan dan Whisper belum terpasang. "
                  "Pasang: pip install faster-whisper")
 
-def analisis(segs, jumlah, mode="podcast"):
+def analisis(segs, jumlah, mode="podcast", sinyal_chat=""):
     transkrip = "\n".join(f"[{s['start']:.0f}-{s['end']:.0f}] {s['text']}" for s in segs)
     prompt = (
         "Kamu editor Shorts viral. Dari transkrip bertimestamp (detik) berikut, "
@@ -118,8 +118,15 @@ def analisis(segs, jumlah, mode="podcast"):
          "Mode podcast: prioritaskan hook, punchline, dan insight yang berdiri sendiri. ")
         + "Syarat: hook kuat di 3 detik pertama, durasi tiap klip 30-60 detik, "
         "mulai dan selesai di batas kalimat, jangan tumpang tindih. "
-        "Balas HANYA JSON array tanpa markdown: "
-        '[{"start":detik,"end":detik,"judul":"judul clickbait jujur","alasan":"kenapa viral","skor":1-100}]'
+        "Tiap klip sertakan caption publish siap posting (2-3 kalimat, hook di kalimat "
+        "pertama, ajakan komentar di akhir) dan 5-8 hashtag. "
+        "Sertakan juga hook line pembuka dan judul beda per platform "
+        "(judul_tiktok, judul_shorts, judul_reels). "
+        + (sinyal_chat + " " if sinyal_chat else "")
+        + "Balas HANYA JSON array tanpa markdown: "
+        '[{"start":detik,"end":detik,"judul":"judul clickbait jujur","alasan":"kenapa viral",'
+        '"skor":1-100,"hook":"hook line pembuka","judul_tiktok":"...","judul_shorts":"...",'
+        '"judul_reels":"...","caption":"teks postingan siap posting","hashtag":["#shorts","#viral"]}]'
         f"\n\nTRANSKRIP:\n{transkrip[:60000]}")
     key = ""
     if Path(LLM_KEY_FILE).exists():
@@ -174,47 +181,47 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
     Path(path).write_text("\n".join(baris))
 
 
-def lacak_wajah(video, mulai, selesai):
-    """Deteksi wajah per 0,5 dtk (OpenCV Haar, CPU). Return [(t, cx_rel)] halus,
-    atau [] bila OpenCV/wajah tidak ada -> pemanggil fallback center crop."""
-    try:
-        import cv2
-    except ImportError:
-        return []
-    det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-    cap = cv2.VideoCapture(str(video))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25
-    titik, t = [], mulai
-    while t < selesai:
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
-        ok, frame = cap.read()
-        if ok:
-            kecil = cv2.resize(frame, (frame.shape[1] // 2, frame.shape[0] // 2))
-            abu = cv2.cvtColor(kecil, cv2.COLOR_BGR2GRAY)
-            wajah = det.detectMultiScale(abu, 1.15, 5, minSize=(30, 30))
-            if len(wajah):
-                x, y, w, h = max(wajah, key=lambda f: f[2] * f[3])
-                titik.append((t, (x + w / 2) / kecil.shape[1]))
-        t += 0.5
-    cap.release()
-    if len(titik) < 3:
-        return []
-    # haluskan: rata-rata bergerak + batasi kecepatan geser crop
-    halus, cx = [], titik[0][1]
-    for t, x in titik:
-        cx += max(-0.06, min(0.06, (x - cx) * 0.35))
-        halus.append((t, cx))
-    return halus
+# Face tracking mode podcast — teknik dasar diadaptasi dari
+# Anil-matcha/AI-Youtube-Shorts-Generator (MIT): deteksi TIAP FRAME,
+# wajah terbesar = pembicara, EMA motion smoothing alpha 0,15/frame,
+# tahan posisi terakhir bila wajah hilang sesaat. Di atas itu Clipmuse
+# memakai detektor YuNet (DNN, jauh lebih akurat dari Haar) dan memilih
+# pembicara aktif dari gerakan mulut bila ada >1 wajah.
+MODEL_YUNET = Path(__file__).with_name("models") / "face_detection_yunet_2023mar.onnx"
 
-def render_tracking(video, klip, titik, ass, out):
-    """Crop 9:16 mengikuti wajah, frame demi frame via OpenCV -> ffmpeg."""
+def _detektor_wajah(cv2, lebar_det):
+    """Return (nama, fungsi(frame_kecil)->[(cx_rel, lebar_rel, kotak_mulut|None)])."""
+    if MODEL_YUNET.exists() and hasattr(cv2, "FaceDetectorYN"):
+        det = cv2.FaceDetectorYN.create(str(MODEL_YUNET), "", (lebar_det, lebar_det * 9 // 16),
+                                        0.6, 0.3, 5000)
+        def deteksi_yunet(kecil):
+            det.setInputSize((kecil.shape[1], kecil.shape[0]))
+            _, wajah = det.detect(kecil)
+            hasil = []
+            for f in (wajah if wajah is not None else []):
+                mulut = (int(min(f[10], f[12]) - f[2] * 0.15), int((f[11] + f[13]) / 2 - f[3] * 0.18),
+                         int(max(f[10], f[12]) + f[2] * 0.15), int((f[11] + f[13]) / 2 + f[3] * 0.18))
+                hasil.append(((f[0] + f[2] / 2) / kecil.shape[1], f[2] / kecil.shape[1], mulut))
+            return hasil
+        return "YuNet", deteksi_yunet
+    det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    def deteksi_haar(kecil):
+        abu = cv2.cvtColor(kecil, cv2.COLOR_BGR2GRAY)
+        return [((x + w / 2) / kecil.shape[1], w / kecil.shape[1], None)
+                for x, y, w, h in det.detectMultiScale(abu, 1.1, 5, minSize=(40, 40))]
+    return "Haar", deteksi_haar
+
+def render_tracking(video, klip, ass, out):
+    """Satu pass per frame: deteksi wajah -> pilih pembicara aktif ->
+    EMA smoothing -> crop 9:16 -> pipe ffmpeg (scale+subtitle+loudnorm).
+    Return (berhasil, statistik) — statistik membuktikan crop bergerak."""
     import cv2
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS) or 25
     W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     lebar_crop = int(H * 9 / 16)
+    nama_det, deteksi = _detektor_wajah(cv2, 640)
     cap.set(cv2.CAP_PROP_POS_MSEC, klip["start"] * 1000)
-    # pipe crop pada resolusi aslinya (tanpa turun resolusi dulu), baru scale
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
          "-s", f"{lebar_crop}x{H}", "-r", str(fps), "-i", "-",
@@ -222,38 +229,144 @@ def render_tracking(video, klip, titik, ass, out):
          "-map", "0:v", "-map", "1:a",
          "-vf", f"scale=1080:1920:flags=lanczos,subtitles='{ass}'",
          "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2",
          "-c:a", "aac", "-b:a", "160k", "-shortest",
          "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    def cx_di(t):
-        if t <= titik[0][0]: return titik[0][1]
-        for (t0, x0), (t1, x1) in zip(titik, titik[1:]):
-            if t0 <= t <= t1:
-                return x0 + (x1 - x0) * (t - t0) / max(0.01, t1 - t0)
-        return titik[-1][1]
+    trek, id_berikut, target, calon, hitung_calon = {}, 0, None, None, 0
+    crop_cx, abu_prev = 0.5, None
+    # anti-jitter eksplisit: dead zone, batas kecepatan+akselerasi geser
+    DEAD_ZONE = 0.035          # wajah di zona aman ini -> crop DIAM
+    V_MAKS, A_MAKS = 0.006, 0.0015        # rel/frame, gerak normal
+    V_TRANSISI, A_TRANSISI = 0.02, 0.006  # ganti pembicara/shot: halus tapi cepat
+    kecepatan, cut_terdeteksi = 0.0, 0
+    jitter = []  # |geser crop| per frame saat pembicara di dead zone (harus ~0)
     n = int((klip["end"] - klip["start"]) * fps)
+    frame_terdeteksi, crop_per_detik = 0, []
     for i in range(n):
         ok, frame = cap.read()
         if not ok:
             break
-        cx = cx_di(klip["start"] + i / fps) * W
-        x0 = int(max(0, min(W - lebar_crop, cx - lebar_crop / 2)))
-        potong_frame = frame[:, x0:x0 + lebar_crop]
-        ff.stdin.write(potong_frame.tobytes())
-    cap.release(); ff.stdin.close(); ff.wait()
-    return ff.returncode == 0
+        t = klip["start"] + i / fps
+        kecil = cv2.resize(frame, (640, max(2, int(640 * H / W))))
+        abu = cv2.cvtColor(kecil, cv2.COLOR_BGR2GRAY)
+        wajah = deteksi(kecil)
+        if wajah:
+            frame_terdeteksi += 1
+        # cocokkan wajah ke trek (orang yang sama) berdasarkan kedekatan posisi
+        terpakai = set()
+        for cx, w, mulut in wajah:
+            gerak = 0.0
+            if mulut and abu_prev is not None:
+                x0, y0 = max(0, mulut[0]), max(0, mulut[1])
+                x1, y1 = min(abu.shape[1], mulut[2]), min(abu.shape[0], mulut[3])
+                if x1 > x0 and y1 > y0:
+                    gerak = float(cv2.absdiff(abu[y0:y1, x0:x1], abu_prev[y0:y1, x0:x1]).mean())
+            dekat = [(abs(tr["cx"] - cx), tid) for tid, tr in trek.items()
+                     if tid not in terpakai and abs(tr["cx"] - cx) < 0.15]
+            if dekat:
+                tid = min(dekat)[1]
+                tr = trek[tid]
+                tr["gerak"] = tr["gerak"] * 0.85 + gerak * 0.15
+                # EMA posisi wajah (ala Kalman sederhana): buang noise deteksi
+                tr.update(cx=tr["cx"] * 0.7 + cx * 0.3, w=w, terakhir=t)
+            else:
+                tid, id_berikut = id_berikut, id_berikut + 1
+                trek[tid] = {"cx": cx, "w": w, "gerak": gerak, "terakhir": t}
+            terpakai.add(tid)
+        abu_sebelumnya, abu_prev = abu_prev, abu
+        trek = {tid: tr for tid, tr in trek.items() if t - tr["terakhir"] < 1.0}
+        if trek:
+            skor = {tid: (tr["gerak"] + 2.0) * tr["w"] * 10 for tid, tr in trek.items()}
+            terbaik = max(skor, key=skor.get)
+            if target not in trek:
+                target, calon, hitung_calon = terbaik, None, 0
+            elif terbaik != target and skor[terbaik] > skor[target] * 1.6:
+                # ganti pembicara hanya bila konsisten (anti lompat-lompat)
+                hitung_calon = hitung_calon + 1 if calon == terbaik else 1
+                calon = terbaik
+                if hitung_calon >= 8:
+                    target, calon, hitung_calon = terbaik, None, 0
+            else:
+                calon, hitung_calon = None, 0
+            tujuan = trek[target]["cx"]
+            # cut shot terdeteksi dari lompatan gambar keseluruhan: hanya
+            # saat itu crop boleh langsung pindah ke pembicara baru
+            beda_frame = (float(cv2.absdiff(abu, abu_sebelumnya).mean())
+                          if abu_sebelumnya is not None else 0.0)
+            selisih = tujuan - crop_cx
+            if beda_frame > 28 and abs(selisih) > 0.12:
+                crop_cx, kecepatan = tujuan, 0.0
+                cut_terdeteksi += 1
+            elif abs(selisih) <= DEAD_ZONE:
+                # dead zone: pembicara bergerak kecil -> crop diam, anti-getar
+                kecepatan *= 0.5
+                jitter.append(abs(kecepatan))
+                crop_cx += kecepatan
+            else:
+                # kejar tujuan dengan batas kecepatan + akselerasi (transisi
+                # halus saat ganti pembicara, tidak lompat kasar)
+                transisi = abs(selisih) > 0.15
+                v_maks = V_TRANSISI if transisi else V_MAKS
+                a_maks = A_TRANSISI if transisi else A_MAKS
+                v_tujuan = max(-v_maks, min(v_maks, selisih * 0.12))
+                kecepatan += max(-a_maks, min(a_maks, v_tujuan - kecepatan))
+                crop_cx += kecepatan
+        if i % int(fps) == 0:
+            crop_per_detik.append((round(t - klip["start"]), round(crop_cx, 3)))
+        x0 = int(max(0, min(W - lebar_crop, crop_cx * W - lebar_crop / 2)))
+        try:
+            ff.stdin.write(frame[:, x0:x0 + lebar_crop].tobytes())
+        except BrokenPipeError:
+            break
+    cap.release()
+    try:
+        ff.stdin.close()
+    except BrokenPipeError:
+        pass
+    ff.wait()
+    statistik = {"detektor": nama_det, "frame": n, "frame_terdeteksi": frame_terdeteksi,
+                 "crop_per_detik": crop_per_detik,
+                 "crop_min": min((c for _, c in crop_per_detik), default=0.5),
+                 "crop_max": max((c for _, c in crop_per_detik), default=0.5),
+                 "cut_terdeteksi": cut_terdeteksi,
+                 "jitter_rata_per_frame": round(sum(jitter) / len(jitter), 5) if jitter else 0,
+                 "jitter_maks_per_frame": round(max(jitter), 5) if jitter else 0}
+    return ff.returncode == 0, statistik
 
-def potong(video, segs, klip, hasil: Path, nomor, mode="podcast"):
+def potong(video, segs, klip, hasil: Path, nomor, mode="podcast",
+           multicam=False, bilingual=False, terjemahan_file=None):
     nama = re.sub(r"[^a-z0-9]+", "-", klip["judul"].lower()).strip("-")[:50]
     out = hasil / f"klip-{nomor:02d}-{nama}.mp4"
     ass = hasil / f".klip-{nomor:02d}.ass"
-    ass_subtitle(segs, klip["start"], klip["end"], ass)
+    if bilingual:
+        import fitur_lanjut
+        terjemahan = (json.loads(Path(terjemahan_file).read_text())
+                      if terjemahan_file else
+                      fitur_lanjut.terjemahkan(segs, klip["start"], klip["end"]))
+        fitur_lanjut.ass_bilingual(segs, klip["start"], klip["end"], ass, terjemahan)
+    else:
+        ass_subtitle(segs, klip["start"], klip["end"], ass)
+    if multicam and mode == "podcast":
+        import fitur_lanjut
+        out, info = fitur_lanjut.render_dua_up(video, klip, ass, out)
+        klip["multicam"] = info
+        ass.unlink(missing_ok=True)
+        return out
     if mode == "podcast":
-        titik = lacak_wajah(video, klip["start"], klip["end"])
-        if titik and render_tracking(video, klip, titik, ass, out):
+        try:
+            berhasil, st = render_tracking(video, klip, ass, out)
+        except ImportError:
+            berhasil, st = False, None
+        if berhasil and st and st["frame_terdeteksi"] > st["frame"] * 0.05:
             ass.unlink(missing_ok=True)
-            print(f"  face tracking: {len(titik)} titik wajah, crop mengikuti pembicara")
+            print(f"  face tracking {st['detektor']}: wajah di {st['frame_terdeteksi']}/"
+                  f"{st['frame']} frame, crop bergerak cx {st['crop_min']}..{st['crop_max']}")
+            print("  crop cx per detik:", " ".join(f"{d}:{c}" for d, c in st["crop_per_detik"]))
+            print(f"  anti-jitter: geser crop saat pembicara diam rata-rata "
+                  f"{st['jitter_rata_per_frame']} maks {st['jitter_maks_per_frame']} rel/frame, "
+                  f"cut shot terdeteksi {st['cut_terdeteksi']}x")
+            klip["face_tracking"] = st
             return out
         print("  wajah tidak terdeteksi, fallback center crop")
         vf = ("crop='min(iw,ih*9/16)':ih,scale=1080:1920,"
@@ -266,7 +379,7 @@ def potong(video, segs, klip, hasil: Path, nomor, mode="podcast"):
     run(["ffmpeg", "-y", "-ss", str(klip["start"]), "-to", str(klip["end"]),
          "-i", str(video), "-vf", vf,
          "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2",
          "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)],
         capture_output=True)
     ass.unlink(missing_ok=True)
@@ -319,7 +432,11 @@ menautkan notebook-nya, tidak menyalin kodenya.
 def main():
     ap = argparse.ArgumentParser(description="Video panjang -> klip Shorts 9:16 bersubtitle")
     ap.add_argument("sumber", help="URL YouTube atau path file video lokal")
-    ap.add_argument("--klip", type=int, default=3, help="jumlah klip (default 3)")
+    ap.add_argument("--klip", type=int, default=None,
+                    help="jumlah klip (default 3, atau 8 dengan --batch)")
+    ap.add_argument("--batch", action="store_true",
+                    help="batch: satu video panjang jadi 5-10 klip sekaligus "
+                         "(default 8; atur dengan --klip)")
     ap.add_argument("--mode", choices=["podcast", "gamer"], default="podcast",
                     help="podcast: face tracking pembicara; gamer: gameplay utuh + latar blur")
     ap.add_argument("--hasil", default="hasil", help="folder keluaran")
@@ -334,7 +451,25 @@ def main():
                     help="mode agent-otak: potong klip dari JSON pilihan agent (tanpa panggil LLM)")
     ap.add_argument("--maks-durasi-sumber", type=int, default=0,
                     help="unduh N detik pertama saja (buat tes)")
+    ap.add_argument("--multicam", action="store_true",
+                    help="podcast multi-pembicara: layout split-screen 2-up")
+    ap.add_argument("--jump-cut", action="store_true",
+                    help="buang jeda diam dari tiap klip jadi (silence jump cut)")
+    ap.add_argument("--chat-file", metavar="FILE",
+                    help="file chat replay livestream (JSON/JSONL/live_chat yt-dlp); "
+                         "keramaian chat jadi sinyal pemilihan momen")
+    ap.add_argument("--resep", metavar="FILE",
+                    help="file resep gaya dari style cloner (fitur_lanjut.py resep)")
+    ap.add_argument("--bilingual", action="store_true",
+                    help="subtitle bilingual Indonesia + Inggris")
+    ap.add_argument("--terjemahan", metavar="FILE",
+                    help="JSON terjemahan per indeks segmen (mode agent-otak); "
+                         "tanpa ini diterjemahkan endpoint LLM")
+    ap.add_argument("--rasio", action="store_true",
+                    help="ekspor tiap klip ke 9:16, 1:1, dan 16:9")
     args = ap.parse_args()
+    if args.klip is None:
+        args.klip = 8 if args.batch else 3
 
     hasil = Path(args.hasil); hasil.mkdir(parents=True, exist_ok=True)
     kerja = hasil / ".kerja"; kerja.mkdir(exist_ok=True)
@@ -347,30 +482,62 @@ def main():
     if not segs:
         sys.exit("Transkrip kosong, berhenti.")
     if args.transkrip_saja:
+        import fitur_lanjut
         (hasil / "transkrip.json").write_text(json.dumps(
-            {"sumber": args.sumber, "judul_sumber": judul, "segmen": segs},
+            {"sumber": args.sumber, "judul_sumber": judul, "segmen": segs,
+             "kata": fitur_lanjut.indeks_kata(segs)},
             indent=2, ensure_ascii=False))
         print(f"Transkrip siap di {hasil/'transkrip.json'}. Agent: baca, pilih momen, "
               "tulis JSON klip, lalu jalankan ulang dengan --dari-json <file>.")
         return
+    import fitur_lanjut
     if args.dari_json:
         pilihan = json.loads(Path(args.dari_json).read_text())
     else:
-        pilihan = analisis(segs, args.klip, args.mode)
-    laporan = {"sumber": args.sumber, "judul_sumber": judul, "klip": []}
+        sinyal = ""
+        if args.chat_file:
+            sinyal = fitur_lanjut.ringkas_panas(
+                fitur_lanjut.panas_chat(args.chat_file))
+        pilihan = analisis(segs, args.klip, args.mode, sinyal)
+    # word-index highlight: agent boleh memilih kata_awal/kata_akhir
+    pilihan = fitur_lanjut.selesaikan_word_index(segs, pilihan)
+    for k in pilihan:  # hook line + judul per platform
+        k.update({a: b for a, b in fitur_lanjut.judul_platform(k).items()
+                  if not k.get(a)})
+    if args.resep:
+        print(f"Resep gaya dipakai: {args.resep} "
+              f"({json.loads(Path(args.resep).read_text()).get('layout')})")
+    import fitur
+    laporan = {"sumber": args.sumber, "judul_sumber": judul, "mode": args.mode,
+               "batch": bool(args.batch), "klip": []}
     klip_files = []
     for i, k in enumerate(pilihan, 1):
-        out = potong(video, segs, k, hasil, i, args.mode)
+        out = potong(video, segs, k, hasil, i, args.mode,
+                     multicam=args.multicam, bilingual=args.bilingual,
+                     terjemahan_file=args.terjemahan)
+        if args.jump_cut:
+            out, st = fitur_lanjut.jump_cut(out)
+            k["jump_cut"] = st
+            print(f"  jump cut: {st['jeda_dibuang']} jeda dibuang, "
+                  f"{st['durasi_awal']}s -> {st['durasi_akhir']}s")
+        if args.rasio:
+            k["rasio"] = fitur_lanjut.ekspor_rasio(out, hasil)
         preview = buat_preview(out)
+        cover = fitur.buat_cover(out, k.get("judul", f"Klip {i}"))
+        caption_file = fitur.tulis_caption(k, out.with_name(out.stem + "-caption.txt"))
         print(f"Klip {i}: {k['start']:.0f}-{k['end']:.0f}s skor {k.get('skor')} -> {out} "
-              f"(preview {preview.stat().st_size/1024:.0f} KB)")
-        laporan["klip"].append({**k, "file": str(out), "preview": str(preview)})
+              f"(preview {preview.stat().st_size/1024:.0f} KB, cover {cover.name}, "
+              f"caption {caption_file.name})")
+        laporan["klip"].append({**k, "file": str(out), "preview": str(preview),
+                                "cover": str(cover), "caption_file": str(caption_file)})
         klip_files.append(out)
     if args.upscale_colab:
         folder = siapkan_upscale_colab(klip_files, hasil)
         laporan["upscale_colab"] = {"folder": str(folder), "notebook": COLAB_NOTEBOOK,
                                      "repo": COLAB_REPO}
+    laporan = fitur.rapikan_laporan(laporan)
     (hasil / "laporan.json").write_text(json.dumps(laporan, indent=2, ensure_ascii=False))
+    fitur.cetak_ringkasan(laporan)
     print(f"Selesai. Laporan: {hasil/'laporan.json'}")
 
 if __name__ == "__main__":

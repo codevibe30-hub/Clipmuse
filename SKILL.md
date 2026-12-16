@@ -19,23 +19,33 @@ Kamu yang membaca skill ini adalah **otak** Clipmuse. Script tidak memilih momen
    - Insight berdiri sendiri: satu ide utuh yang paham tanpa konteks video penuh.
    - Mode gamer: reaksi/teriakan/komentar heboh, momen clutch/fail, lonjakan emosi — cocokkan dengan transkrip teriakan/komentar.
    - Durasi 30–60 detik, mulai dan selesai di batas kalimat, antar-klip tidak tumpang tindih.
-4. Tulis keputusanmu ke file JSON (mis. `hasil/pilihan.json`), format persis:
+4. Tulis keputusanmu ke file JSON (mis. `hasil/pilihan.json`), format persis. Sekalian tulis **caption publish siap posting** (2–3 kalimat, hook di kalimat pertama, ajakan komentar di akhir) + 5–8 hashtag per klip — kamu otaknya, caption juga tulisanmu:
 
 ```json
-[{"start": 12, "end": 55, "judul": "judul clickbait tapi jujur", "alasan": "kenapa momen ini viral", "skor": 90}]
+[{"start": 12, "end": 55, "judul": "judul clickbait tapi jujur", "alasan": "kenapa momen ini viral", "skor": 90, "caption": "teks postingan siap posting", "hashtag": ["#shorts", "#viral"]}]
 ```
+
+   Batch: pengguna minta banyak klip sekaligus → pilih 5–10 momen tidak tumpang tindih dalam satu JSON (mode endpoint: flag `--batch`, default 8 klip).
 
 5. Minta script memotong dari JSON-mu (tanpa memanggil LLM apa pun):
    `python3 clipper.py "<url-atau-file>" --dari-json hasil/pilihan.json --mode podcast`
-6. Laporkan ke pengguna apa adanya: jumlah klip, durasi, judul, skor, file di `hasil/klip-*.mp4` (+ preview ringan `*-preview.mp4` ≤2 MB buat chat), dan kegagalan apa pun. **Jangan upload/publish klip ke platform mana pun tanpa perintah eksplisit pengguna.**
+6. Laporkan ke pengguna apa adanya: jumlah klip, durasi, judul, skor, file di `hasil/klip-*.mp4` (+ preview ringan `*-preview.mp4` ≤2 MB buat chat, cover `*-cover.jpg`, caption `*-caption.txt`), urutan upload yang disarankan dari `hasil/laporan.json` (skor tertinggi dulu), dan kegagalan apa pun. **Jangan upload/publish klip ke platform mana pun tanpa perintah eksplisit pengguna.**
 7. **Upscale adalah langkah TERAKHIR, sesudah klip jadi** — bukan sebelum dipotong. Bila pengguna mau klip lebih tajam, jalankan ulang dengan `--upscale-colab`: script menyalin klip jadi ke `hasil/upscale-colab/` + `INSTRUKSI.md` berisi tautan notebook Colab gratis [yuvraj108c/4k-video-upscaler-colab](https://github.com/yuvraj108c/4k-video-upscaler-colab) (Real-ESRGAN). Kreditkan repo aslinya; jangan menyalin kode notebook itu ke repo ini. Urutan pipeline yang benar selalu: unduh resolusi tertinggi → cari momen → face tracking + subtitle kinetik → upscale klip jadi via Colab.
 
 ## Yang script kerjakan saat memotong
 
-- **Face tracking (mode podcast):** wajah pembicara dideteksi per 0,5 detik (OpenCV Haar, CPU), posisi crop 9:16 digeser halus mengikuti wajah (kecepatan geser dibatasi supaya tidak pusing). Bila wajah tidak terdeteksi/OpenCV tidak terpasang, fallback center crop dan script mencetak alasannya.
+- **Face tracking (mode podcast):** wajah dideteksi **tiap frame** (YuNet DNN, model ikut di `models/`, CPU; teknik deteksi per frame + EMA motion smoothing diadaptasi dari Anil-matcha/AI-Youtube-Shorts-Generator, MIT). Pembicara aktif dipilih dari ukuran wajah + gerakan mulut, crop 9:16 bergerak mengikuti pembicara dengan anti-jitter eksplisit: dead zone (gerak kecil = crop diam, tidak bergetar), EMA posisi wajah, batas kecepatan+akselerasi geser, transisi halus ganti pembicara, pindah langsung hanya saat cut shot terdeteksi — termasuk pindah sisi saat shot lebar dua orang. Script mencetak cx crop per detik sebagai bukti gerak; laporkan angka itu ke pengguna. Bila wajah tidak terdeteksi sama sekali/OpenCV tidak terpasang, fallback center crop dan script mencetak alasannya.
 - **Mode gamer:** gameplay tidak dipotong — ditampilkan utuh selebar frame di tengah, latar blur memenuhi 9:16, subtitle di zona bawah. Facecam streamer yang menempel di gameplay ikut terlihat apa adanya.
 - **Subtitle tipografi kinetik:** 1–3 kata per tampil mengikuti ucapan (timestamp per kata dari Whisper; dari subtitle bawaan, timing kata diinterpolasi per segmen), kata aktif berubah kuning dan membesar pop (animasi ASS `\t` + `\fscx/\fscy`), font tebal besar, outline + shadow kuat, posisi di atas zona UI platform.
 - Audio loudnorm −14 LUFS, keluaran MP4 faststart 1080×1920.
+
+## MCP server: Clipmuse sebagai tool agent lain
+
+`mcp_server.py` (stdio JSON-RPC, tanpa dependensi tambahan) mengekspos tiga tool: `clipmuse_transkrip` (unduh + transkrip saja, agent pemanggil yang memilih momen), `clipmuse_dari_json` (potong dari JSON pilihan agent pemanggil), `clipmuse_clip` (pipeline penuh via endpoint LLM, `jumlah` 5–10 untuk batch). Pasang di konfigurasi MCP:
+
+```json
+{"mcpServers": {"clipmuse": {"command": "python3", "args": ["/path/ke/Clipmuse/mcp_server.py"]}}}
+```
 
 ## Mode alternatif: endpoint LLM otomatis (tanpa agent)
 
@@ -82,3 +92,19 @@ xinntao, jalan di runner CPU GitHub). Agent yang memicu dan menarik hasilnya:
 Catatan jujur: runner GitHub itu CPU, upscale 1080x1920 per frame lambat.
 Klip pendek (10-40 detik) masih masuk akal; video panjang jangan di-upscale
 utuh, potong dulu jadi klip baru upscale.
+Face tracking YuNet bisa kehilangan wajah profil ekstrem/tertutup sesaat (crop ditahan di posisi terakhir). Kualitas momen tergantung analisismu dan transkrip. Hormati hak cipta video sumber — konten sendiri/berizin saja.
+
+## Fitur lanjutan (fitur_lanjut.py)
+
+Delapan fungsi tambahan, semua opsional lewat flag `clipper.py`:
+
+1. **Multi-cam auto-switch** `--multicam`: podcast multi-pembicara jadi layout split-screen 2-up (dua wajah ditumpuk); tanpa flag, crop mengikuti pembicara aktif.
+2. **Silence jump cut** `--jump-cut`: jeda diam dibuang dari klip jadi.
+3. **Sinyal chat livestream** `--chat-file chat.json`: keramaian chat replay (JSON/JSONL/live_chat yt-dlp) jadi sinyal pemilihan momen, terutama mode gamer.
+4. **Style cloner**: `python3 fitur_lanjut.py resep referensi.mp4` mengekstrak profil gaya (pacing, caption, layout) ke `resep.json`; terapkan dengan `--resep resep.json`.
+5. **Subtitle bilingual** `--bilingual`: kinetik Indonesia + Inggris di bawahnya. Mode agent-otak: tulis terjemahanmu sendiri ke JSON `{indeks_segmen: teks}` lalu `--terjemahan file.json`; tanpa itu endpoint LLM yang menerjemahkan.
+6. **Hook line + judul per platform**: tiap klip di laporan punya `hook`, `judul_tiktok`, `judul_shorts`, `judul_reels`. Di JSON pilihanmu boleh kamu isi sendiri; yang kosong diisi otomatis.
+7. **Word-index highlight**: `transkrip.json` menyertakan daftar `kata` berindeks. Di JSON pilihan, pakai `kata_awal`/`kata_akhir` (nomor kata) alih-alih `start`/`end` — timing diambil dari word timestamp, kamu tidak perlu menghitung detik.
+8. **Ekspor 3 rasio** `--rasio`: tiap klip juga diekspor 9:16, 1:1, 16:9.
+
+CLI mandiri: `python3 fitur_lanjut.py jump-cut|rasio|resep|panas-chat <file>`.
