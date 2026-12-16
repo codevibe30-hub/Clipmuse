@@ -139,3 +139,6 @@ Cara render bukti/klip:
 `gh workflow run remotion-motion.yml --repo codevibe30-hub/Clipmuse -f sumber_url=<url> -f mulai=3 -f selesai=39 -f props_file=remotion/props-contoh.json`
 lalu `gh run watch` + `gh run download -n klip-remotion-motion`.
 Caption di props memakai tipe `Caption` @remotion/captions (per kata, startMs/endMs relatif awal klip).
+Catatan render: URL YouTube langsung sering kena blok bot di runner GitHub
+("Sign in to confirm you're not a bot"). Jalur terbukti: taruh klip mentah
+sebagai asset release repo, picu workflow dengan URL asset itu + mulai=0 selesai=0.
