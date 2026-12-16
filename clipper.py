@@ -69,19 +69,67 @@ def unduh(sumber, kerja: Path, maks_durasi, tinggi=0):
     return video, (subs[0] if subs else None), judul or "video"
 
 def parse_vtt(path):
-    segs, cur = [], None
-    ts = re.compile(r"(\d+):(\d+):([\d.]+) --> (\d+):(\d+):([\d.]+)")
+    """Parse VTT dengan timestamp PER KATA bila ada.
+
+    Subtitle otomatis YouTube menyimpan waktu mulai tiap kata sebagai tag
+    inline (<00:14:43.440><c> ketika</c>). Versi lama membuang tag itu dan
+    menginterpolasi kata rata-rata per segmen rolling — hasilnya subtitle
+    telat median ~0,4 dtk (terukur di klip Raditya Dika x Dokter Tirta).
+    Sekarang kata diambil persis dari tag-nya, didedupe dari rolling
+    caption, lalu dikelompokkan jadi segmen yang membawa daftar "words".
+    VTT manual tanpa tag kata jatuh ke parse segmen lama.
+    """
+    def ke_detik(s):
+        h, m, d = s.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(d)
+    ts = re.compile(r"(\d+:\d+:[\d.]+) --> (\d+:\d+:[\d.]+)")
+    kata, segs, cur = [], [], None
     for line in Path(path).read_text(errors="ignore").splitlines():
         m = ts.search(line)
         if m:
-            g = [float(x) for x in m.groups()]
-            cur = {"start": g[0]*3600+g[1]*60+g[2], "end": g[3]*3600+g[4]*60+g[5], "text": ""}
+            cur = {"start": ke_detik(m.group(1)), "end": ke_detik(m.group(2)), "text": ""}
             segs.append(cur)
-        elif cur is not None and line.strip() and "-->" not in line:
+            continue
+        if cur is None or not line.strip() or "-->" in line:
+            continue
+        if re.search(r"<\d+:\d+:[\d.]+>", line):
+            # baris bertag: kata pertama mulai di awal cue, kata berikutnya
+            # mulai di tag yang mendahuluinya
+            bagian = re.split(r"<(\d+:\d+:[\d.]+)>", line)
+            pertama = re.sub(r"<[^>]+>", "", bagian[0]).strip()
+            if pertama:
+                kata.append({"w": pertama.split()[-1], "start": cur["start"]})
+            for i in range(1, len(bagian) - 1, 2):
+                w = re.sub(r"<[^>]+>", "", bagian[i + 1]).strip()
+                if w:
+                    kata.append({"w": w, "start": ke_detik(bagian[i])})
+        else:
             teks = re.sub(r"<[^>]+>", "", line).strip()
             if teks and teks not in cur["text"]:
                 cur["text"] = (cur["text"] + " " + teks).strip()
-    # buang duplikat rolling-caption khas YouTube
+    if kata:
+        unik, terlihat = [], set()
+        for k in sorted(kata, key=lambda x: x["start"]):
+            kunci = (round(k["start"], 2), k["w"].lower())
+            if kunci not in terlihat:
+                terlihat.add(kunci)
+                unik.append(k)
+        for i, k in enumerate(unik):
+            berikut = unik[i + 1]["start"] if i + 1 < len(unik) else k["start"] + 0.4
+            k["end"] = max(k["start"] + 0.08, min(berikut, k["start"] + 1.2))
+        # kelompokkan jadi segmen: putus di jeda >1 dtk, akhir kalimat,
+        # atau 14 kata — segmen membawa words asli untuk subtitle kinetik
+        hasil, grup = [], []
+        for k in unik:
+            if grup and (k["start"] - grup[-1]["end"] > 1.0 or len(grup) >= 14):
+                hasil.append(grup); grup = []
+            grup.append(k)
+            if len(grup) >= 6 and grup[-1]["w"].endswith((".", "?", "!")):
+                hasil.append(grup); grup = []
+        if grup:
+            hasil.append(grup)
+        return [{"start": g[0]["start"], "end": g[-1]["end"],
+                 "text": " ".join(k["w"] for k in g), "words": g} for g in hasil]
     bersih = []
     for s in segs:
         if not s["text"]:
@@ -173,25 +221,42 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Shorts,DejaVu Sans,84,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,420,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"""]
+    # Timing kata ASLI (tag VTT / word_timestamps Whisper) dipakai apa
+    # adanya; interpolasi rata per segmen hanya fallback bila tidak ada
+    # words sama sekali — interpolasi itulah penyebab subtitle telat.
+    semua = []
     for s in segs:
-        if s["end"] < mulai or s["start"] > selesai:
-            continue
-        kata = s["text"].split()
-        if not kata:
-            continue
-        dur = max(0.3, s["end"] - s["start"]) / len(kata)
-        for i in range(0, len(kata), 3):
-            grup = kata[i:i+3]
-            for j, _ in enumerate(grup):
-                t0 = s["start"] + (i + j) * dur - mulai
-                t1 = t0 + dur
-                if t1 < 0 or t0 > selesai - mulai:
-                    continue
-                teks = " ".join(
-                    (r"{\c&H00FFFF&\fscx70\fscy70\t(0,120,\fscx125\fscy125)\t(120,240,\fscx110\fscy110)}"
-                     + w + r"{\c&HFFFFFF&\fscx100\fscy100}") if k == j else w
-                    for k, w in enumerate(grup)).upper()
-                baris.append(f"Dialogue: 0,{ts(t0)},{ts(t1)},Shorts,,0,0,0,,{teks}")
+        if s.get("words"):
+            semua += [dict(k) for k in s["words"]
+                      if mulai - 0.5 <= k["start"] <= selesai]
+        elif mulai - 0.5 <= s["start"] <= selesai:
+            kata = s["text"].split()
+            if kata:
+                dur = max(0.3, s["end"] - s["start"]) / len(kata)
+                semua += [{"w": w, "start": s["start"] + i * dur,
+                           "end": s["start"] + (i + 1) * dur}
+                          for i, w in enumerate(kata)]
+    semua.sort(key=lambda k: k["start"])
+    i = 0
+    while i < len(semua):
+        grup = [semua[i]]
+        while (len(grup) < 3 and i + len(grup) < len(semua)
+               and semua[i + len(grup)]["start"] - grup[-1]["end"] < 0.7):
+            grup.append(semua[i + len(grup)])
+        for j, k in enumerate(grup):
+            t0 = k["start"] - mulai
+            berikut = (semua[i + j + 1]["start"] if i + j + 1 < len(semua)
+                       else k.get("end", k["start"] + 0.4))
+            t1 = min(berikut, k.get("end", berikut) + 0.25) - mulai
+            t1 = max(t1, t0 + 0.12)
+            if t1 < 0 or t0 > selesai - mulai:
+                continue
+            teks = " ".join(
+                (r"{\c&H00FFFF&\fscx70\fscy70\t(0,120,\fscx125\fscy125)\t(120,240,\fscx110\fscy110)}"
+                 + g["w"] + r"{\c&HFFFFFF&\fscx100\fscy100}") if n == j else g["w"]
+                for n, g in enumerate(grup)).upper()
+            baris.append(f"Dialogue: 0,{ts(max(0, t0))},{ts(t1)},Shorts,,0,0,0,,{teks}")
+        i += len(grup)
     Path(path).write_text("\n".join(baris))
 
 
