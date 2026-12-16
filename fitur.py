@@ -15,25 +15,59 @@ def _font(tebal=True):
     ]
     return next((f for f in kandidat if Path(f).exists()), None)
 
-def _skor_frame(path):
-    """Frame terbaik = tajam (varians Laplacian-ish) + tidak gelap/putih total."""
-    try:
-        import cv2
-        img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-        if img is None:
-            return -1
-        tajam = cv2.Laplacian(img, cv2.CV_64F).var()
-        terang = img.mean()
-        if terang < 25 or terang > 235:
-            tajam *= 0.2
-        return tajam
-    except ImportError:
-        from PIL import Image, ImageStat
-        st = ImageStat.Stat(Image.open(path).convert("L"))
-        return st.var[0]
+MODEL_YUNET = Path(__file__).with_name("models") / "face_detection_yunet_2023mar.onnx"
 
-def buat_cover(klip_path: Path, judul: str, out: Path = None) -> Path:
-    """Cover vertikal 9:16 JPG: frame terbaik klip + judul besar di bawah."""
+def _deteksi_wajah_cover(cv2, frame):
+    """Wajah di satu frame BGR -> [{cx,cy,lebar,tinggi,skor}] relatif 0..1.
+    YuNet (model sama dengan face tracking clipper.py), fallback Haar."""
+    H, W = frame.shape[:2]
+    kecil = cv2.resize(frame, (640, max(2, int(640 * H / W))))
+    if MODEL_YUNET.exists() and hasattr(cv2, "FaceDetectorYN"):
+        det = cv2.FaceDetectorYN.create(str(MODEL_YUNET), "",
+                                        (kecil.shape[1], kecil.shape[0]), 0.6, 0.3, 5000)
+        _, wajah = det.detect(kecil)
+        return [{"cx": float((f[0] + f[2] / 2) / kecil.shape[1]),
+                 "cy": float((f[1] + f[3] / 2) / kecil.shape[0]),
+                 "lebar": float(f[2] / kecil.shape[1]),
+                 "tinggi": float(f[3] / kecil.shape[0]),
+                 "skor": float(f[14])} for f in (wajah if wajah is not None else [])], "YuNet"
+    det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    abu = cv2.cvtColor(kecil, cv2.COLOR_BGR2GRAY)
+    return [{"cx": float((x + w / 2) / kecil.shape[1]), "cy": float((y + h / 2) / kecil.shape[0]),
+             "lebar": float(w / kecil.shape[1]), "tinggi": float(h / kecil.shape[0]),
+             "skor": 0.5} for x, y, w, h in det.detectMultiScale(abu, 1.1, 5, minSize=(40, 40))], "Haar"
+
+def _nilai_kandidat_cover(cv2, frame):
+    """Nilai frame kandidat cover: wajah terdeteksi + wajah dekat tengah
+    crop + ukuran wajah pas + ketajaman. Tanpa wajah = nilai sangat rendah
+    (hanya menang bila semua kandidat tidak ada wajah -> fallback)."""
+    import math
+    abu = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    tajam = float(cv2.Laplacian(abu, cv2.CV_64F).var())
+    terang = float(abu.mean())
+    if terang < 25 or terang > 235:
+        tajam *= 0.2
+    wajah, detektor = _deteksi_wajah_cover(cv2, frame)
+    if not wajah:
+        return {"nilai": math.log1p(tajam) - 100.0, "wajah": None,
+                "tajam": tajam, "detektor": detektor}
+    w = max(wajah, key=lambda f: f["lebar"] * f["skor"])  # pembicara = wajah terbesar
+    # wajah ideal: cx di tengah, cy di sepertiga atas (bebas pita judul bawah),
+    # lebar 0,25..0,55 frame (close-up terbaca, tidak kepotong)
+    pusat = 1.0 - min(1.0, abs(w["cx"] - 0.5) * 2.2 + abs(w["cy"] - 0.36) * 1.6)
+    ukuran = 1.0 - min(1.0, abs(w["lebar"] - 0.40) * 1.8)
+    nilai = (w["skor"] * 4.0 + pusat * 3.0 + ukuran * 2.0
+             + min(2.0, math.log1p(tajam) / 4.0))
+    if w["cy"] + w["tinggi"] / 2 > 0.62:  # wajah masuk zona judul/subtitle
+        nilai -= 2.0
+    return {"nilai": nilai, "wajah": w, "tajam": tajam, "detektor": detektor}
+
+def buat_cover(klip_path: Path, judul: str, out: Path = None, info: dict = None) -> Path:
+    """Cover vertikal 9:16 JPG: frame dipilih dari posisi wajah face
+    tracking (YuNet) + ketajaman, crop mengikuti wajah pembicara (bukan
+    center crop diam), judul besar di bawah. Bila tidak ada wajah di
+    kandidat mana pun: fallback frame paling tajam + center crop, dan
+    fallback itu dicatat di `info` (masuk laporan.json)."""
     from PIL import Image, ImageDraw, ImageFont
     klip_path = Path(klip_path)
     out = out or klip_path.with_name(klip_path.stem + "-cover.jpg")
@@ -41,18 +75,50 @@ def buat_cover(klip_path: Path, judul: str, out: Path = None) -> Path:
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "csv=p=0", str(klip_path)],
         capture_output=True, text=True).stdout or 10)
+    import cv2
+    cap = cv2.VideoCapture(str(klip_path))
     kandidat = []
-    for i, frac in enumerate((0.15, 0.35, 0.55, 0.75, 0.9)):
-        tmp = klip_path.with_name(f".cover-{i}.jpg")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(dur * frac),
-                        "-i", str(klip_path), "-frames:v", "1", "-q:v", "2", str(tmp)],
-                       check=True)
-        kandidat.append(tmp)
-    terbaik = max(kandidat, key=_skor_frame)
-    img = Image.open(terbaik).convert("RGB")
-    for tmp in kandidat:
-        tmp.unlink(missing_ok=True)
-    # paksa 1080x1920 (klip sudah 9:16, ini pengaman)
+    for frac in [0.06 + 0.073 * i for i in range(13)]:
+        cap.set(cv2.CAP_PROP_POS_MSEC, dur * frac * 1000)
+        ok, frame = cap.read()
+        if ok:
+            kandidat.append((dur * frac, frame, _nilai_kandidat_cover(cv2, frame)))
+    cap.release()
+    if not kandidat:
+        raise RuntimeError(f"tidak bisa membaca frame dari {klip_path}")
+    detik, frame, nilai = max(kandidat, key=lambda k: k[2]["nilai"])
+    wajah = nilai["wajah"]
+    H, W = frame.shape[:2]
+    if wajah:
+        # crop 9:16 mengikuti wajah: zoom secukupnya supaya wajah terbaca,
+        # wajah ditaruh di tengah horizontal + 36% dari atas crop
+        lebar_crop = int(min(W, H * 9 / 16, max(W * 0.72, wajah["lebar"] * W * 2.4)))
+        tinggi_crop = int(lebar_crop * 16 / 9)
+        x0 = int(max(0, min(W - lebar_crop, wajah["cx"] * W - lebar_crop / 2)))
+        y0 = int(max(0, min(H - tinggi_crop, wajah["cy"] * H - tinggi_crop * 0.36)))
+        fallback = False
+    else:
+        lebar_crop = int(min(W, H * 9 / 16)); tinggi_crop = int(lebar_crop * 16 / 9)
+        x0 = (W - lebar_crop) // 2; y0 = max(0, (H - tinggi_crop) // 2)
+        fallback = True
+    if info is not None:
+        info.update({
+            "detektor": nilai["detektor"], "kandidat": len(kandidat),
+            "kandidat_wajah": sum(1 for _, _, n in kandidat if n["wajah"]),
+            "detik_terpilih": round(float(detik), 2),
+            "wajah": ({k: round(v, 3) for k, v in wajah.items()} if wajah else None),
+            "crop": {"x": x0, "y": y0, "lebar": lebar_crop, "tinggi": tinggi_crop,
+                     "zoom": round(W / lebar_crop, 2)},
+            "fallback": fallback,
+            **({"alasan_fallback": "tidak ada wajah terdeteksi di kandidat mana pun, "
+                "frame paling tajam + center crop"} if fallback else {}),
+        })
+    print(f"  cover: frame detik {detik:.1f} detektor {nilai['detektor']} "
+          f"wajah {sum(1 for _, _, n in kandidat if n['wajah'])}/{len(kandidat)} kandidat"
+          + (f" cx {wajah['cx']:.2f} cy {wajah['cy']:.2f} crop x {x0} zoom {W/lebar_crop:.2f}x"
+             if wajah else " FALLBACK center crop (tidak ada wajah)"))
+    img = Image.fromarray(cv2.cvtColor(
+        frame[y0:y0 + tinggi_crop, x0:x0 + lebar_crop], cv2.COLOR_BGR2RGB))
     img = img.resize((1080, 1920))
     # gradasi gelap di bawah supaya judul terbaca
     grad = Image.new("L", (1, 1920), 0)

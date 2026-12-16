@@ -523,7 +523,9 @@ def main():
         if args.rasio:
             k["rasio"] = fitur_lanjut.ekspor_rasio(out, hasil)
         preview = buat_preview(out)
-        cover = fitur.buat_cover(out, k.get("judul", f"Klip {i}"))
+        cover_info = {}
+        cover = fitur.buat_cover(out, k.get("judul", f"Klip {i}"), info=cover_info)
+        k["cover_info"] = cover_info
         caption_file = fitur.tulis_caption(k, out.with_name(out.stem + "-caption.txt"))
         print(f"Klip {i}: {k['start']:.0f}-{k['end']:.0f}s skor {k.get('skor')} -> {out} "
               f"(preview {preview.stat().st_size/1024:.0f} KB, cover {cover.name}, "
