@@ -79,8 +79,8 @@ Face tracking Haar bisa kehilangan wajah profil/miring (fallback center crop). K
 ## Upscale terakhir via GitHub Actions (gratis, tanpa GPU lokal)
 
 Upscale adalah langkah TERAKHIR, sesudah klip jadi. Jalur resminya workflow
-`.github/workflows/upscale.yml` di repo ini (Real-ESRGAN-ncnn-vulkan dari
-xinntao, jalan di runner CPU GitHub). Agent yang memicu dan menarik hasilnya:
+`.github/workflows/upscale.yml` di repo ini (Real-ESRGAN dari xinntao,
+jalan di runner CPU GitHub, frame dipecah 10 job paralel). Agent yang memicu dan menarik hasilnya:
 
 1. Taruh klip jadi sebagai asset release repo (atau URL file publik lain):
    `gh release upload <tag> klip.mp4 --repo codevibe30-hub/Clipmuse --clobber`
@@ -186,3 +186,9 @@ Kamu sebagai otak HANYA memilih kalimat yang memang **quotable**:
 - Di JSON pilihan wajib isi `quote` (kalimat persisnya) + `pembicara`.
   Script memasang overlay teks quote besar di awal klip dan membuat
   cover quote (`*-cover-quote.jpg`). Laporkan quote terpilih apa adanya.
+
+Catatan hasil tes nyata (2026-12-16): klip 10 detik 1080x1920 upscale 2x jadi
+2160x3840 selesai dalam ±16 menit run GitHub (frame dipecah 10 job paralel).
+Mesinnya Real-ESRGAN PyTorch CPU via spandrel, bukan ncnn-vulkan: binary
+ncnn-vulkan wajib GPU, di runner CPU hasilnya frame hitam. Klip 36 detik
+perkiraan ±1 jam; upscale hanya untuk klip final pilihan, bukan semua klip.
