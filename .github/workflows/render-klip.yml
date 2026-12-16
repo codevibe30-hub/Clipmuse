@@ -1,0 +1,108 @@
+name: Render Klip Clipmuse
+
+# Render klip Clipmuse di runner GitHub Actions (CPU, gratis), VM tinggal
+# kirim perintah dan tarik artifact hasil.
+#
+# Kenapa sumbernya URL file, bukan link YouTube: unduh YouTube langsung
+# dari runner GitHub kena blokir bot. Jadi video sumber di-upload dulu
+# sebagai file (mis. asset release Clipmuse), lalu URL file-nya yang
+# dimasukkan di sini. Subtitle VTT ikut di-upload supaya timing kata
+# tetap sinkron; tanpa VTT, runner mentranskrip pakai Whisper (lebih lama).
+#
+# Pilihan momen tetap dari agent-otak (SKILL.md): JSON pilihan klip
+# di-upload sebagai file dan URL-nya dimasukkan, runner tidak memanggil
+# LLM apa pun.
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "URL file video sumber (mis. asset release Clipmuse)"
+        required: true
+        type: string
+      pilihan_url:
+        description: "URL file JSON pilihan klip dari agent-otak (--dari-json)"
+        required: true
+        type: string
+      subtitle_url:
+        description: "URL file subtitle VTT (opsional; kosong = transkrip Whisper)"
+        required: false
+        type: string
+      mode:
+        description: "Mode klip"
+        required: false
+        default: "podcast"
+        type: choice
+        options: ["podcast", "podcast-dekat", "podcast-quote", "gamer"]
+      klip:
+        description: "Jumlah klip"
+        required: false
+        default: 3
+        type: number
+      jump_cut:
+        description: "Buang jeda diam (silence jump cut)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang ffmpeg, font, dan dependensi Python
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg curl fonts-dejavu-core
+          pip install -q -r requirements.txt
+
+      - name: Unduh bahan (video, pilihan klip, subtitle)
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          PILIHAN_URL: ${{ inputs.pilihan_url }}
+          SUBTITLE_URL: ${{ inputs.subtitle_url }}
+        run: |
+          mkdir -p bahan
+          curl -fL -o bahan/sumber.mp4 "$VIDEO_URL"
+          curl -fL -o bahan/pilihan.json "$PILIHAN_URL"
+          if [ -n "$SUBTITLE_URL" ]; then
+            curl -fL -o bahan/subtitle.vtt "$SUBTITLE_URL"
+          fi
+          ffprobe -v error -show_entries stream=width,height \
+            -show_entries format=duration \
+            -of default=noprint_wrappers=1 bahan/sumber.mp4
+          python3 -c "import json; print('pilihan klip:', len(json.load(open('bahan/pilihan.json'))))"
+
+      - name: Render klip
+        env:
+          MODE: ${{ inputs.mode }}
+          KLIP: ${{ inputs.klip }}
+          JUMP_CUT: ${{ inputs.jump_cut }}
+        run: |
+          ARGS=(bahan/sumber.mp4 --hasil hasil-github --mode "$MODE"
+                --klip "$KLIP" --dari-json bahan/pilihan.json)
+          if [ -f bahan/subtitle.vtt ]; then
+            ARGS+=(--subtitle bahan/subtitle.vtt)
+          fi
+          if [ "$JUMP_CUT" = "true" ]; then
+            ARGS+=(--jump-cut)
+          fi
+          python3 clipper.py "${ARGS[@]}"
+          ls -lh hasil-github/
+
+      - name: Upload hasil klip
+        uses: actions/upload-artifact@v4
+        with:
+          name: klip-clipmuse
+          path: |
+            hasil-github/*.mp4
+            hasil-github/*.jpg
+            hasil-github/*.txt
+            hasil-github/laporan.json
+          if-no-files-found: error
+          retention-days: 7

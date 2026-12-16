@@ -558,6 +558,9 @@ def main():
                     help="mode agent-otak: unduh+transkrip saja, tulis hasil/transkrip.json lalu berhenti")
     ap.add_argument("--dari-json", metavar="FILE",
                     help="mode agent-otak: potong klip dari JSON pilihan agent (tanpa panggil LLM)")
+    ap.add_argument("--subtitle", metavar="FILE",
+                    help="file subtitle VTT untuk sumber file lokal (mis. render "
+                         "GitHub Actions); tanpa ini file lokal ditranskrip Whisper")
     ap.add_argument("--maks-durasi-sumber", type=int, default=0,
                     help="unduh N detik pertama saja (buat tes)")
     ap.add_argument("--multicam", action="store_true",
@@ -584,10 +587,16 @@ def main():
     kerja = hasil / ".kerja"; kerja.mkdir(exist_ok=True)
     video, sub, judul = unduh(args.sumber, kerja, args.maks_durasi_sumber, args.tinggi)
     print(f"Sumber: {judul} -> {video}")
-    segs = parse_vtt(sub) if sub else transkrip_whisper(video)
+    if args.subtitle:
+        segs = parse_vtt(args.subtitle)
+    elif sub:
+        segs = parse_vtt(sub)
+    else:
+        segs = transkrip_whisper(video)
     if args.maks_durasi_sumber:
         segs = [s for s in segs if s["start"] < args.maks_durasi_sumber]
-    print(f"Transkrip: {len(segs)} segmen ({'subtitle bawaan' if sub else 'Whisper'})")
+    print(f"Transkrip: {len(segs)} segmen "
+          f"({'subtitle VTT' if (sub or args.subtitle) else 'Whisper'})")
     if not segs:
         sys.exit("Transkrip kosong, berhenti.")
     if args.transkrip_saja:

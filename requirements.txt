@@ -1,3 +1,4 @@
 yt-dlp
+Pillow  # cover klip + cover quote
 opencv-python-headless  # face tracking mode podcast (opsional)
 faster-whisper  # transkrip bila video tanpa subtitle (opsional)
