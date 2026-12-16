@@ -63,14 +63,20 @@ def buat_cover(klip_path: Path, judul: str, out: Path = None) -> Path:
     d = ImageDraw.Draw(img)
     font_path = _font()
     ukuran = 96
-    while ukuran > 48:
+    while ukuran > 40:
         font = ImageFont.truetype(font_path, ukuran) if font_path else ImageFont.load_default()
-        baris = textwrap.wrap(judul.upper(), width=max(10, int(1050 / (ukuran * 0.62))))
-        if len(baris) <= 4:
+        baris = textwrap.wrap(judul.upper(), width=max(8, int(900 / (ukuran * 0.58))))
+        lebar_maks = max((d.textbbox((0, 0), b, font=font)[2] for b in baris), default=0)
+        if len(baris) <= 4 and lebar_maks <= 980:
             break
         ukuran -= 8
     tinggi_baris = int(ukuran * 1.18)
     y = 1920 - 180 - tinggi_baris * len(baris)
+    # pita gelap di belakang judul: menutup subtitle terbakar dari frame klip
+    pita = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    ImageDraw.Draw(pita).rectangle([0, y - 36, 1080, 1920], fill=(0, 0, 0, 165))
+    img = Image.alpha_composite(img.convert("RGBA"), pita).convert("RGB")
+    d = ImageDraw.Draw(img)
     for b in baris:
         d.text((540, y), b, font=font, fill=(255, 255, 255), anchor="ma",
                stroke_width=max(3, ukuran // 16), stroke_fill=(0, 0, 0))
@@ -95,8 +101,19 @@ def tulis_caption(klip: dict, out: Path) -> Path:
     Path(out).write_text(caption + "\n\n" + " ".join(hashtag) + "\n")
     return Path(out)
 
+def _bersihkan_json(obj):
+    """Ubah tipe numpy (float32 dll dari statistik face tracking) jadi tipe Python."""
+    if isinstance(obj, dict):
+        return {k: _bersihkan_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_bersihkan_json(v) for v in obj]
+    if hasattr(obj, "item"):
+        return obj.item()
+    return obj
+
 def rapikan_laporan(laporan: dict) -> dict:
     """Urutkan klip skor tertinggi dulu + ringkasan batch."""
+    laporan = _bersihkan_json(laporan)
     klip = sorted(laporan.get("klip", []), key=lambda k: -k.get("skor", 0))
     for i, k in enumerate(klip, 1):
         k["peringkat"] = i
