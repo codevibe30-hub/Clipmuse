@@ -30,7 +30,7 @@ jobs:
       - name: Pasang ffmpeg + Vulkan software (CPU)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers libvulkan1 unzip curl
+          sudo apt-get install -y -qq ffmpeg unzip curl
 
       - name: Unduh Real-ESRGAN-ncnn-vulkan (xinntao, gratis)
         run: |
@@ -60,8 +60,13 @@ jobs:
           time ./realesrgan/realesrgan-ncnn-vulkan \
             -i frames_in -o frames_out \
             -n "${{ inputs.model }}" -s "${{ inputs.scale }}" \
-            -t 256 -j 2:2:2 -f png
+            -t 256 -j 2:2:2 -g -1 -f png
           ls frames_out | wc -l
+          # Gerbang anti-frame-hitam: rata-rata terang frame tengah wajib > 5
+          MID=$(ls frames_out/*.png | sed -n '125p')
+          MEAN=$(ffmpeg -v info -i "$MID" -vf signalstats -f null - 2>&1 | grep -o 'YAVG:[0-9.]*' | tail -1 | cut -d: -f2)
+          echo "YAVG frame tengah: $MEAN"
+          awk -v m="$MEAN" 'BEGIN{exit !(m>5)}' || { echo "FRAME HITAM - upscale gagal"; exit 1; }
 
       - name: Gabung lagi jadi video
         run: |
