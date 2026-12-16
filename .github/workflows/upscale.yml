@@ -37,7 +37,7 @@ jobs:
       - name: Pasang Real-ESRGAN CPU
         run: |
           pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install -q basicsr realesrgan opencv-python-headless
+          pip install -q spandrel opencv-python-headless numpy
           curl -L -o model.pth "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/${{ inputs.model }}.pth"
           ls -la model.pth
 
@@ -63,29 +63,45 @@ jobs:
           cat > upscale.py <<'PY'
           import glob, os, time
           import cv2
-          from basicsr.archs.rrdbnet_arch import RRDBNet
-          from realesrgan import RealESRGANer
-          from realesrgan.archs.srvgg_arch import SRVGGNetCompact
+          import numpy as np
+          import torch
+          from spandrel import ModelLoader
 
           scale = int(os.environ["SCALE"])
-          model_name = os.environ["MODEL"]
-          if model_name == "realesr-animevideov3":
-              model = SRVGGNetCompact(num_in_ch=3, num_out_ch=3, num_feat=64,
-                                      num_conv=16, upscale=4, act_type="prelu")
-              netscale = 4
-          else:
-              model = RRDBNet(num_in_ch=3, num_out_ch=3, num_feat=64,
-                              num_block=23, num_grow_ch=32, scale=4)
-              netscale = 4
-          upsampler = RealESRGANer(scale=netscale, model_path="model.pth",
-                                   model=model, tile=256, tile_pad=10,
-                                   pre_pad=0, half=False, device="cpu")
+          torch.set_num_threads(os.cpu_count() or 4)
+          desc = ModelLoader().load_from_file("model.pth")
+          model = desc.model.eval()
+          netscale = desc.scale
+          print("model scale bawaan:", netscale, flush=True)
+
+          def upscale_tile(img):
+              x = torch.from_numpy(img[:, :, ::-1].copy()).permute(2, 0, 1).float().div(255).unsqueeze(0)
+              with torch.no_grad():
+                  y = model(x)
+              out = y.squeeze(0).permute(1, 2, 0).clamp(0, 1).mul(255).byte().numpy()
+              return out[:, :, ::-1]
+
+          def upscale(img, tile=256, pad=16):
+              h, w = img.shape[:2]
+              out = np.zeros((h * netscale, w * netscale, 3), dtype=np.uint8)
+              for y0 in range(0, h, tile):
+                  for x0 in range(0, w, tile):
+                      y1, x1 = min(y0 + tile, h), min(x0 + tile, w)
+                      py0, px0 = max(y0 - pad, 0), max(x0 - pad, 0)
+                      py1, px1 = min(y1 + pad, h), min(x1 + pad, w)
+                      piece = upscale_tile(img[py0:py1, px0:px1])
+                      oy0, ox0 = (y0 - py0) * netscale, (x0 - px0) * netscale
+                      out[y0*netscale:y1*netscale, x0*netscale:x1*netscale] = \
+                          piece[oy0:oy0 + (y1-y0)*netscale, ox0:ox0 + (x1-x0)*netscale]
+              if scale != netscale:
+                  out = cv2.resize(out, (w * scale, h * scale), interpolation=cv2.INTER_LANCZOS4)
+              return out
+
           frames = sorted(glob.glob("frames_in/*.png"))
           t0 = time.time()
           for i, path in enumerate(frames, 1):
-              img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-              out, _ = upsampler.enhance(img, outscale=scale)
-              cv2.imwrite("frames_out/" + os.path.basename(path), out)
+              img = cv2.imread(path, cv2.IMREAD_COLOR)
+              cv2.imwrite("frames_out/" + os.path.basename(path), upscale(img))
               if i % 25 == 0 or i == len(frames):
                   print(f"{i}/{len(frames)} frame, {time.time()-t0:.0f} dtk", flush=True)
           PY
