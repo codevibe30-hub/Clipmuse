@@ -1,0 +1,1385 @@
+{
+ "videoSrc": "klip.mp4",
+ "durationInFrames": 1080,
+ "hook": "Gara-gara Arap, semua ditanya push up!",
+ "captions": [
+  {
+   "text": "Enggak,",
+   "startMs": 0,
+   "endMs": 45,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "aku",
+   "startMs": 45,
+   "endMs": 197,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ngiranya",
+   "startMs": 197,
+   "endMs": 350,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bercanda",
+   "startMs": 350,
+   "endMs": 502,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kamu",
+   "startMs": 502,
+   "endMs": 655,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 655,
+   "endMs": 807,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up",
+   "startMs": 807,
+   "endMs": 959,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100",
+   "startMs": 959,
+   "endMs": 1112,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kali",
+   "startMs": 1112,
+   "endMs": 1264,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "per",
+   "startMs": 1264,
+   "endMs": 1417,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "hari.",
+   "startMs": 1417,
+   "endMs": 1569,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 1579,
+   "endMs": 1752,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up",
+   "startMs": 1752,
+   "endMs": 1924,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100",
+   "startMs": 1924,
+   "endMs": 2096,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kali",
+   "startMs": 2096,
+   "endMs": 2269,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "per",
+   "startMs": 2269,
+   "endMs": 2441,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "hari.",
+   "startMs": 2441,
+   "endMs": 2614,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Enggak,",
+   "startMs": 2614,
+   "endMs": 2786,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak,",
+   "startMs": 2786,
+   "endMs": 2959,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 2959,
+   "endMs": 3132,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "selalu",
+   "startMs": 3132,
+   "endMs": 3304,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100.",
+   "startMs": 3304,
+   "endMs": 3476,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kalau",
+   "startMs": 3476,
+   "endMs": 3649,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Enggak,",
+   "startMs": 3659,
+   "endMs": 3788,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak,",
+   "startMs": 3788,
+   "endMs": 3916,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 3916,
+   "endMs": 4045,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "selalu",
+   "startMs": 4045,
+   "endMs": 4173,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100.",
+   "startMs": 4173,
+   "endMs": 4302,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kalau",
+   "startMs": 4302,
+   "endMs": 4430,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "lagi,",
+   "startMs": 4430,
+   "endMs": 4559,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 4559,
+   "endMs": 4687,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kadang",
+   "startMs": 4687,
+   "endMs": 4816,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kan",
+   "startMs": 4816,
+   "endMs": 4944,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "badan",
+   "startMs": 4944,
+   "endMs": 5073,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kan",
+   "startMs": 5073,
+   "endMs": 5201,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak,",
+   "startMs": 5201,
+   "endMs": 5330,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "lagi,",
+   "startMs": 5340,
+   "endMs": 5435,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 5435,
+   "endMs": 5530,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kadang",
+   "startMs": 5530,
+   "endMs": 5625,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kan",
+   "startMs": 5625,
+   "endMs": 5720,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "badan",
+   "startMs": 5720,
+   "endMs": 5815,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kan",
+   "startMs": 5815,
+   "endMs": 5910,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak,",
+   "startMs": 5910,
+   "endMs": 6005,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 6005,
+   "endMs": 6100,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "selalu",
+   "startMs": 6100,
+   "endMs": 6195,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kuat.",
+   "startMs": 6195,
+   "endMs": 6290,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 6300,
+   "endMs": 6466,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "selalu",
+   "startMs": 6466,
+   "endMs": 6632,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kuat.",
+   "startMs": 6632,
+   "endMs": 6798,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Terus-terusan",
+   "startMs": 6798,
+   "endMs": 6964,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya?",
+   "startMs": 6964,
+   "endMs": 7130,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Terus-terusan",
+   "startMs": 7140,
+   "endMs": 7399,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya?",
+   "startMs": 7399,
+   "endMs": 7658,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Heeh.",
+   "startMs": 7658,
+   "endMs": 7917,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kadang",
+   "startMs": 7917,
+   "endMs": 8176,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 8176,
+   "endMs": 8434,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cuma",
+   "startMs": 8434,
+   "endMs": 8693,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 8693,
+   "endMs": 8952,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "40",
+   "startMs": 8952,
+   "endMs": 9211,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya",
+   "startMs": 9211,
+   "endMs": 9470,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "40,",
+   "startMs": 9470,
+   "endMs": 9729,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Heeh.",
+   "startMs": 9739,
+   "endMs": 9873,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kadang",
+   "startMs": 9873,
+   "endMs": 10006,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 10006,
+   "endMs": 10140,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cuma",
+   "startMs": 10140,
+   "endMs": 10273,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 10273,
+   "endMs": 10407,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "40",
+   "startMs": 10407,
+   "endMs": 10541,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya",
+   "startMs": 10541,
+   "endMs": 10674,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "40,",
+   "startMs": 10674,
+   "endMs": 10808,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 10808,
+   "endMs": 10941,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 10941,
+   "endMs": 11075,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "50",
+   "startMs": 11075,
+   "endMs": 11208,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "50,",
+   "startMs": 11208,
+   "endMs": 11342,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 11342,
+   "endMs": 11476,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "60",
+   "startMs": 11476,
+   "endMs": 11609,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "60.",
+   "startMs": 11609,
+   "endMs": 11743,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Tapi",
+   "startMs": 11743,
+   "endMs": 11876,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya",
+   "startMs": 11876,
+   "endMs": 12010,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 12020,
+   "endMs": 12111,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 12111,
+   "endMs": 12201,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "50",
+   "startMs": 12201,
+   "endMs": 12292,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "50,",
+   "startMs": 12292,
+   "endMs": 12383,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 12383,
+   "endMs": 12473,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "60",
+   "startMs": 12473,
+   "endMs": 12564,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "60.",
+   "startMs": 12564,
+   "endMs": 12654,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Tapi",
+   "startMs": 12654,
+   "endMs": 12745,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ya",
+   "startMs": 12745,
+   "endMs": 12836,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 12836,
+   "endMs": 12926,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 12926,
+   "endMs": 13017,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100,",
+   "startMs": 13017,
+   "endMs": 13108,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100",
+   "startMs": 13108,
+   "endMs": 13198,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "gitu.",
+   "startMs": 13198,
+   "endMs": 13289,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "kalau",
+   "startMs": 13299,
+   "endMs": 13490,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "bisa",
+   "startMs": 13490,
+   "endMs": 13681,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100,",
+   "startMs": 13681,
+   "endMs": 13872,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "100",
+   "startMs": 13872,
+   "endMs": 14063,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "gitu.",
+   "startMs": 14063,
+   "endMs": 14254,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kamu",
+   "startMs": 14254,
+   "endMs": 14445,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "memulai",
+   "startMs": 14445,
+   "endMs": 14636,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "habit",
+   "startMs": 14636,
+   "endMs": 14827,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ini",
+   "startMs": 14827,
+   "endMs": 15018,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "sejak?",
+   "startMs": 15018,
+   "endMs": 15209,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Kamu",
+   "startMs": 15219,
+   "endMs": 15403,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "memulai",
+   "startMs": 15403,
+   "endMs": 15587,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "habit",
+   "startMs": 15587,
+   "endMs": 15771,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ini",
+   "startMs": 15771,
+   "endMs": 15955,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "sejak?",
+   "startMs": 15955,
+   "endMs": 16138,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Udah",
+   "startMs": 16138,
+   "endMs": 16322,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "lama",
+   "startMs": 16322,
+   "endMs": 16506,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "banget.",
+   "startMs": 16506,
+   "endMs": 16690,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Udah",
+   "startMs": 16700,
+   "endMs": 16842,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "lama",
+   "startMs": 16842,
+   "endMs": 16984,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "banget.",
+   "startMs": 16984,
+   "endMs": 17126,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Push",
+   "startMs": 17126,
+   "endMs": 17268,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up?",
+   "startMs": 17268,
+   "endMs": 17410,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Push",
+   "startMs": 17420,
+   "endMs": 17777,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up?",
+   "startMs": 17777,
+   "endMs": 18133,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Heeh.",
+   "startMs": 18133,
+   "endMs": 18490,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Heeh.",
+   "startMs": 18500,
+   "endMs": 19470,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 19470,
+   "endMs": 20440,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up?",
+   "startMs": 20440,
+   "endMs": 21410,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 21420,
+   "endMs": 21721,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up?",
+   "startMs": 21721,
+   "endMs": 22023,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Lu",
+   "startMs": 22023,
+   "endMs": 22324,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tuh",
+   "startMs": 22324,
+   "endMs": 22626,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "benar-benar",
+   "startMs": 22626,
+   "endMs": 22927,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "trendsetter",
+   "startMs": 22927,
+   "endMs": 23229,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "paling",
+   "startMs": 23229,
+   "endMs": 23530,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Lu",
+   "startMs": 23540,
+   "endMs": 23801,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tuh",
+   "startMs": 23801,
+   "endMs": 24063,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "benar-benar",
+   "startMs": 24063,
+   "endMs": 24324,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "trendsetter",
+   "startMs": 24324,
+   "endMs": 24585,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "paling",
+   "startMs": 24585,
+   "endMs": 24846,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "brengsek",
+   "startMs": 24846,
+   "endMs": 25108,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "[tertawa]",
+   "startMs": 25108,
+   "endMs": 25369,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "brengsek",
+   "startMs": 25379,
+   "endMs": 25581,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "[tertawa]",
+   "startMs": 25581,
+   "endMs": 25783,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "yang",
+   "startMs": 25783,
+   "endMs": 25984,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "pernah",
+   "startMs": 25984,
+   "endMs": 26186,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ku",
+   "startMs": 26186,
+   "endMs": 26388,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "temui.",
+   "startMs": 26388,
+   "endMs": 26590,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "yang",
+   "startMs": 26600,
+   "endMs": 26705,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "pernah",
+   "startMs": 26705,
+   "endMs": 26811,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ku",
+   "startMs": 26811,
+   "endMs": 26916,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "temui.",
+   "startMs": 26916,
+   "endMs": 27021,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Soalnya",
+   "startMs": 27021,
+   "endMs": 27127,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 27127,
+   "endMs": 27232,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cuma",
+   "startMs": 27232,
+   "endMs": 27337,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya",
+   "startMs": 27337,
+   "endMs": 27443,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "beneran.",
+   "startMs": 27443,
+   "endMs": 27548,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Soalnya",
+   "startMs": 27558,
+   "endMs": 27659,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 27659,
+   "endMs": 27761,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cuma",
+   "startMs": 27761,
+   "endMs": 27862,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya",
+   "startMs": 27862,
+   "endMs": 27964,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "beneran.",
+   "startMs": 27964,
+   "endMs": 28065,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 28065,
+   "endMs": 28167,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up,",
+   "startMs": 28167,
+   "endMs": 28268,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 28268,
+   "endMs": 28370,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up.",
+   "startMs": 28370,
+   "endMs": 28471,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 28481,
+   "endMs": 28591,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up,",
+   "startMs": 28591,
+   "endMs": 28700,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 28700,
+   "endMs": 28810,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up.",
+   "startMs": 28810,
+   "endMs": 28920,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Sekarang",
+   "startMs": 28920,
+   "endMs": 29029,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "setiap",
+   "startMs": 29029,
+   "endMs": 29139,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ketemu",
+   "startMs": 29139,
+   "endMs": 29248,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cewek,",
+   "startMs": 29248,
+   "endMs": 29358,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Sekarang",
+   "startMs": 29368,
+   "endMs": 29700,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "setiap",
+   "startMs": 29700,
+   "endMs": 30031,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "ketemu",
+   "startMs": 30031,
+   "endMs": 30363,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "cewek,",
+   "startMs": 30363,
+   "endMs": 30695,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Enggak,",
+   "startMs": 30695,
+   "endMs": 31027,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 31027,
+   "endMs": 31358,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya,",
+   "startMs": 31358,
+   "endMs": 31690,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Enggak,",
+   "startMs": 31700,
+   "endMs": 31832,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 31832,
+   "endMs": 31963,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya,",
+   "startMs": 31963,
+   "endMs": 32095,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 32095,
+   "endMs": 32227,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 32227,
+   "endMs": 32358,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya.",
+   "startMs": 32358,
+   "endMs": 32490,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "enggak",
+   "startMs": 32500,
+   "endMs": 32804,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "saya",
+   "startMs": 32804,
+   "endMs": 33108,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "tanya.",
+   "startMs": 33108,
+   "endMs": 33412,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 33412,
+   "endMs": 33717,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up",
+   "startMs": 33717,
+   "endMs": 34021,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Rap.",
+   "startMs": 34021,
+   "endMs": 34325,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "push",
+   "startMs": 34335,
+   "endMs": 34660,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "up",
+   "startMs": 34660,
+   "endMs": 34985,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "Rap.",
+   "startMs": 34985,
+   "endMs": 35310,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "[tertawa]",
+   "startMs": 35310,
+   "endMs": 35635,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "[tertawa]",
+   "startMs": 35645,
+   "endMs": 36000,
+   "timestampMs": null,
+   "confidence": null
+  },
+  {
+   "text": "[musik]",
+   "startMs": 39243,
+   "endMs": 36000,
+   "timestampMs": null,
+   "confidence": null
+  }
+ ],
+ "motions": {
+  "captionKinetik": true,
+  "hookBanner": true,
+  "progressBar": true,
+  "punchIns": [
+   {
+    "atMs": 1500,
+    "scale": 1.18
+   },
+   {
+    "atMs": 20000,
+    "scale": 1.15
+   }
+  ],
+  "shakes": [],
+  "emojiPops": [
+   {
+    "atMs": 1600,
+    "emoji": "💪"
+   }
+  ],
+  "splitScreen": {
+   "enabled": false
+  },
+  "endCard": {
+   "enabled": true,
+   "teks": "Follow buat klip berikutnya!"
+  }
+ },
+ "resep": {
+  "warnaAktif": "#FFD21F",
+  "ukuranCaption": 64,
+  "posisiCaptionPersen": 71.5
+ }
+}

@@ -5,3 +5,6 @@ __pycache__/
 *.key
 .env
 hasil-batch/
+remotion/node_modules/
+remotion/out/
+remotion/public/*.mp4

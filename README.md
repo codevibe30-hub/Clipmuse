@@ -84,3 +84,17 @@ Upscale selalu langkah terakhir, sesudah klip dipotong.
 - [mutonby/openshorts](https://github.com/mutonby/openshorts) (MIT) — hook line + judul per platform.
 - [artbyjazi/autoclip](https://github.com/artbyjazi/autoclip) (MIT) — word-index highlight, ekspor 3 rasio.
 - [Anil-matcha/AI-Youtube-Shorts-Generator](https://github.com/Anil-matcha/AI-Youtube-Shorts-Generator) (MIT) — face tracking + motion smoothing.
+
+## Motion Remotion
+
+Subtitle kinetik per kata (pop, highlight karaoke) + motion opsional —
+zoom punch-in, shake+flash, hook banner, progress bar, emoji pop,
+split-screen dua pembicara, end card — dirender Remotion di GitHub Actions
+(`.github/workflows/remotion-motion.yml`, komponen `remotion/src/ClipmuseMotion.tsx`).
+Agent memilih motion per klip lewat props JSON; motion clone memakai file
+resep gaya (`remotion/resep-gaya.contoh.json`).
+
+Kredit teknik: [ghost1412/shortsflow](https://github.com/ghost1412/shortsflow) (MIT,
+clipper Remotion captions + face tracking) dan
+[vshukla7/remotion-captions-themes](https://github.com/vshukla7/remotion-captions-themes)
+(MIT, tema caption kinetik/karaoke) sebagai referensi; komponen di repo ini ditulis sendiri.

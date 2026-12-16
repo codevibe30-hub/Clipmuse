@@ -108,3 +108,34 @@ Delapan fungsi tambahan, semua opsional lewat flag `clipper.py`:
 8. **Ekspor 3 rasio** `--rasio`: tiap klip juga diekspor 9:16, 1:1, 16:9.
 
 CLI mandiri: `python3 fitur_lanjut.py jump-cut|rasio|resep|panas-chat <file>`.
+
+## Motion Remotion (remotion/) — kamu yang memilih motion per klip
+
+Subtitle kinetik + motion dirender Remotion di GitHub Actions
+(`.github/workflows/remotion-motion.yml`), bukan di VM. Komponennya
+`remotion/src/ClipmuseMotion.tsx`; props JSON contoh `remotion/props-contoh.json`.
+
+**Aturan keputusan motion (wajib):** tiap motion OPSIONAL. Kamu (agent/otaknya)
+yang menilai konteks tiap klip dan hanya memakai motion yang cocok —
+**jangan menumpuk semua motion di semua klip**. Di JSON pilihan klip sertakan
+daftar motion yang dipilih + alasannya, mis.
+`"motion": ["captionKinetik","hookBanner","punchIns"], "alasan_motion": "podcast komedi, punchline di detik 20"`.
+
+Panduan memilih:
+- **captionKinetik** (pop/slide per kata, highlight karaoke): hampir selalu, kecuali klip yang teksnya mengganggu visual.
+- **hookBanner + progressBar**: klip yang hook-nya kuat dan perlu konteks; matikan banner bila 3 detik pertama sudah jelas sendiri.
+- **punchIns** (zoom punch-in): hanya pas punchline/kata kunci, 1-3x per klip. Podcast serius: jarang/lembut (scale 1.1).
+- **shakes** (shake+flash): hanya momen kaget/teriakan, terutama mode gamer. Jangan di podcast tenang/serius.
+- **emojiPops**: hanya kata pemicu yang jelas (lucu/kaget), maks 2 per klip.
+- **splitScreen**: hanya dua pembicara yang sama-sama penting terlihat.
+- **endCard**: klip untuk channel yang sedang mengejar follow; matikan bila klip harus loop mulus.
+
+**Motion clone:** dari video/Shorts referensi, kamu buat file resep gaya
+(pacing, ritme hook, gaya caption, zoom, motion dipakai/dihindari) seperti
+`remotion/resep-gaya.contoh.json`, lalu terapkan resep itu ke props klip
+berikutnya. Resep adalah keputusanmu sebagai otak, bukan tebakan script.
+
+Cara render bukti/klip:
+`gh workflow run remotion-motion.yml --repo codevibe30-hub/Clipmuse -f sumber_url=<url> -f mulai=3 -f selesai=39 -f props_file=remotion/props-contoh.json`
+lalu `gh run watch` + `gh run download -n klip-remotion-motion`.
+Caption di props memakai tipe `Caption` @remotion/captions (per kata, startMs/endMs relatif awal klip).

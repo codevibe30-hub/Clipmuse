@@ -1,0 +1,56 @@
+name: Remotion Motion Clipmuse
+# Render subtitle kinetik + motion Remotion di runner GitHub (VM tidak merender).
+# Agent memilih motion per klip lewat file props JSON (lihat remotion/props-contoh.json).
+on:
+  workflow_dispatch:
+    inputs:
+      sumber_url:
+        description: "URL video sumber (YouTube) atau URL file klip jadi"
+        required: true
+      mulai:
+        description: "Detik mulai potongan (0 bila sumber sudah klip jadi)"
+        default: "3"
+      selesai:
+        description: "Detik selesai potongan (0 = sampai habis)"
+        default: "39"
+      props_file:
+        description: "Path props JSON di repo"
+        default: "remotion/props-contoh.json"
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Siapkan klip 9:16
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q yt-dlp
+          mkdir -p remotion/public remotion/out
+          if echo "${{ inputs.sumber_url }}" | grep -qiE 'youtube|youtu.be'; then
+            yt-dlp -f "bestvideo[height<=1080]+bestaudio/best" --merge-output-format mp4 -o sumber.mp4 "${{ inputs.sumber_url }}"
+          else
+            curl -L -o sumber.mp4 "${{ inputs.sumber_url }}"
+          fi
+          MULAI="${{ inputs.mulai }}"; SELESAI="${{ inputs.selesai }}"
+          if [ "$SELESAI" != "0" ]; then DUR="-t $(echo "$SELESAI - $MULAI" | bc)"; else DUR=""; fi
+          ffmpeg -y -v error -ss "$MULAI" -i sumber.mp4 $DUR \
+            -vf "crop=ih*9/16:ih,scale=1080:1920,fps=30" \
+            -c:v libx264 -crf 18 -preset medium -c:a aac -b:a 160k \
+            remotion/public/klip.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 remotion/public/klip.mp4
+      - name: Render Remotion
+        working-directory: remotion
+        run: |
+          npm install --no-audit --no-fund
+          npx remotion render src/index.ts ClipmuseMotion out/klip-motion.mp4 \
+            --props="../${{ inputs.props_file }}" --codec=h264 --crf=18
+          ls -la out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: klip-remotion-motion
+          path: remotion/out/klip-motion.mp4
+          retention-days: 7
