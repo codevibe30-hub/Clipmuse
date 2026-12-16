@@ -1,0 +1,76 @@
+name: Upscale Clipmuse (Real-ESRGAN)
+
+# Upscale klip hasil Clipmuse di runner GitHub Actions (CPU, gratis).
+# Otak tetap agent: agent memicu workflow ini, menunggu, lalu menarik artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "URL file video klip (mis. asset release Clipmuse)"
+        required: true
+        type: string
+      scale:
+        description: "Faktor upscale"
+        required: false
+        default: "2"
+        type: choice
+        options: ["2", "3", "4"]
+      model:
+        description: "Model Real-ESRGAN ncnn"
+        required: false
+        default: "realesr-animevideov3"
+        type: choice
+        options: ["realesr-animevideov3", "realesrgan-x4plus", "realesrgan-x4plus-anime"]
+
+jobs:
+  upscale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Pasang ffmpeg + Vulkan software (CPU)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers libvulkan1 unzip curl
+
+      - name: Unduh Real-ESRGAN-ncnn-vulkan (xinntao, gratis)
+        run: |
+          curl -L -o realesrgan.zip https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/download/v0.2.0/realesrgan-ncnn-vulkan-v0.2.0-ubuntu.zip
+          unzip -q realesrgan.zip -d realesrgan
+          chmod +x realesrgan/realesrgan-ncnn-vulkan
+          ls realesrgan
+
+      - name: Unduh klip
+        run: |
+          curl -L -o input.mp4 "${{ inputs.video_url }}"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration -of default=noprint_wrappers=1 input.mp4
+
+      - name: Pecah frame + audio
+        run: |
+          mkdir -p frames_in frames_out
+          FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 input.mp4)
+          echo "FPS=$FPS" >> "$GITHUB_ENV"
+          ffmpeg -y -v error -i input.mp4 -vsync 0 frames_in/frame_%06d.png
+          ffmpeg -y -v error -i input.mp4 -vn -c:a copy audio.m4a || ffmpeg -y -v error -i input.mp4 -vn -c:a aac audio.m4a
+          ls frames_in | wc -l
+
+      - name: Upscale frame (Real-ESRGAN)
+        run: |
+          time ./realesrgan/realesrgan-ncnn-vulkan \
+            -i frames_in -o frames_out \
+            -n "${{ inputs.model }}" -s "${{ inputs.scale }}" \
+            -t 256 -j 2:2:2 -f png
+          ls frames_out | wc -l
+
+      - name: Gabung lagi jadi video
+        run: |
+          ffmpeg -y -v error -framerate "$FPS" -i frames_out/frame_%06d.png -i audio.m4a \
+            -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -c:a copy -shortest \
+            -movflags +faststart klip-upscale-${{ inputs.scale }}x.mp4
+          ffprobe -v error -show_entries stream=width,height -show_entries format=duration,size -of default=noprint_wrappers=1 klip-upscale-${{ inputs.scale }}x.mp4
+
+      - name: Upload artifact hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: klip-upscale-${{ inputs.scale }}x
+          path: klip-upscale-${{ inputs.scale }}x.mp4
+          retention-days: 7
