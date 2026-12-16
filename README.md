@@ -68,6 +68,19 @@ Salin `.env.example` jadi `.env`, isi endpointmu. `.env` tidak pernah di-commit.
 Lisensi MIT.
 
 
+## Render klip di GitHub Actions
+
+Render klip tidak harus di mesin lokal: workflow `render-klip.yml` menjalankan
+`clipper.py` yang sama di runner GitHub (CPU, gratis) dan mengembalikan klip +
+cover + caption + `laporan.json` sebagai artifact `klip-clipmuse`. Karena
+unduh YouTube dari runner kena blokir bot, bahannya berupa URL file: video
+sumber + JSON pilihan klip dari agent + subtitle VTT (supaya subtitle tetap
+sinkron), mis. asset release repo ini. Picu dengan
+`gh workflow run render-klip.yml -f video_url=<url> -f pilihan_url=<url> -f subtitle_url=<url> -f mode=podcast -f klip=3`,
+lalu unduh artifact-nya. Detail langkah untuk agent ada di SKILL.md.
+Tes nyata 2026-12-16: 1 klip 36 detik 1080x1920 selesai dalam run 1m36s.
+
+
 ## Upscale di GitHub Actions
 
 Klip jadi bisa di-upscale 2x gratis di runner GitHub (Real-ESRGAN-ncnn-vulkan,

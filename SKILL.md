@@ -76,6 +76,41 @@ Python 3.10+, `ffmpeg`, `yt-dlp` di PATH. Opsional: `opencv-python-headless` unt
 Face tracking Haar bisa kehilangan wajah profil/miring (fallback center crop). Kualitas momen tergantung analisismu dan transkrip. Hormati hak cipta video sumber — konten sendiri/berizin saja.
 
 
+## Render klip di GitHub Actions (tanpa render lokal)
+
+Render klip bisa jalan di runner GitHub (CPU, gratis) lewat workflow
+`.github/workflows/render-klip.yml`, memakai `clipper.py` yang sama persis
+dengan render lokal — face tracking anti-jitter, subtitle kinetik sinkron,
+cover mengikuti wajah, caption, dan `laporan.json` ikut keluar sebagai
+artifact `klip-clipmuse`. Pilihan momen tetap dari kamu (agent-otak);
+runner tidak memanggil LLM apa pun.
+
+Kenapa bahannya URL file, bukan link YouTube: unduh YouTube langsung dari
+runner GitHub kena blokir bot. Jadi:
+
+1. Unduh sumber resolusi tertinggi + subtitle VTT di mesin lokal seperti biasa,
+   pilih momen, tulis JSON pilihan klip.
+2. Upload tiga bahan sebagai asset release repo (atau URL file publik lain):
+   video sumber (boleh dipotong seperlunya, mis. 180 detik pertama),
+   JSON pilihan, dan VTT — VTT wajib ikut supaya timing kata subtitle tetap
+   sinkron; tanpa VTT runner mentranskrip Whisper (lebih lama).
+   `gh release upload <tag> sumber.mp4 pilihan.json subtitle.vtt --repo codevibe30-hub/Clipmuse --clobber`
+3. Picu workflow:
+   `gh workflow run render-klip.yml --repo codevibe30-hub/Clipmuse -f video_url=<url-sumber> -f pilihan_url=<url-json> -f subtitle_url=<url-vtt> -f mode=podcast -f klip=3 -f jump_cut=false`
+   Mode: `podcast`, `podcast-dekat`, `podcast-quote`, `gamer`.
+4. Tunggu + tarik hasil: `gh run watch <run-id> --repo codevibe30-hub/Clipmuse`
+   lalu `gh run download <run-id> --repo codevibe30-hub/Clipmuse -n klip-clipmuse`.
+5. Verifikasi klip dari artifact (durasi, resolusi, frame bukan hitam,
+   subtitle tampil) sebelum menyerahkan ke pengguna.
+
+Catatan hasil tes nyata (2026-12-16): sumber trim 180 detik 1080p + 1 klip
+36 detik mode podcast selesai dalam run 1 menit 36 detik
+(https://github.com/codevibe30-hub/Clipmuse/actions/runs/49774260343),
+hasil 1080x1920, face tracking YuNet 878/900 frame, subtitle tampil sinkron.
+Bahan tesnya ada di release `tes-render-klip`. Klip lebih banyak/panjang
+tinggal menaikkan input `klip`; timeout workflow 120 menit.
+
+
 ## Upscale terakhir via GitHub Actions (gratis, tanpa GPU lokal)
 
 Upscale adalah langkah TERAKHIR, sesudah klip jadi. Jalur resminya workflow
