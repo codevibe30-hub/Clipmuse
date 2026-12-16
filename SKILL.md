@@ -63,3 +63,22 @@ Python 3.10+, `ffmpeg`, `yt-dlp` di PATH. Opsional: `opencv-python-headless` unt
 ## Batasan jujur
 
 Face tracking Haar bisa kehilangan wajah profil/miring (fallback center crop). Kualitas momen tergantung analisismu dan transkrip. Hormati hak cipta video sumber — konten sendiri/berizin saja.
+
+
+## Upscale terakhir via GitHub Actions (gratis, tanpa GPU lokal)
+
+Upscale adalah langkah TERAKHIR, sesudah klip jadi. Jalur resminya workflow
+`.github/workflows/upscale.yml` di repo ini (Real-ESRGAN-ncnn-vulkan dari
+xinntao, jalan di runner CPU GitHub). Agent yang memicu dan menarik hasilnya:
+
+1. Taruh klip jadi sebagai asset release repo (atau URL file publik lain):
+   `gh release upload <tag> klip.mp4 --repo codevibe30-hub/Clipmuse --clobber`
+2. Picu workflow:
+   `gh workflow run upscale.yml --repo codevibe30-hub/Clipmuse -f video_url=<url-klip> -f scale=2 -f model=realesr-animevideov3`
+   Model `realesr-animevideov3` paling ringan/cepat untuk video; `realesrgan-x4plus` lebih tajam tapi jauh lebih lambat di CPU.
+3. Tunggu run selesai: `gh run watch <run-id> --repo codevibe30-hub/Clipmuse`
+4. Tarik artifact hasil: `gh run download <run-id> --repo codevibe30-hub/Clipmuse -n klip-upscale-2x`
+
+Catatan jujur: runner GitHub itu CPU, upscale 1080x1920 per frame lambat.
+Klip pendek (10-40 detik) masih masuk akal; video panjang jangan di-upscale
+utuh, potong dulu jadi klip baru upscale.
