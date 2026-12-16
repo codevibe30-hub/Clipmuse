@@ -12,7 +12,7 @@ Kamu yang membaca skill ini adalah **otak** Clipmuse. Script tidak memilih momen
 1. Pengguna memberi URL video/file lokal + jumlah klip. Tentukan mode: **podcast** (wawancara/talkshow/monolog, ada wajah pembicara) atau **gamer** (gameplay/livestream). Kalau pengguna tidak menentukan, kamu yang memilihkan dari jenis videonya, lalu sebutkan pilihanmu.
 2. Minta script menyiapkan transkrip saja:
    `python3 clipper.py "<url-atau-file>" --transkrip-saja --mode podcast`
-   Script mengunduh video, mengambil subtitle bawaan (atau Whisper lokal dengan timestamp per kata bila tidak ada subtitle), dan menulis `hasil/transkrip.json` berisi segmen `{start, end, text}` dalam detik.
+   Script mengunduh video pada **resolusi paling tinggi** yang tersedia (yt-dlp `bestvideo+bestaudio`, tanpa cap; jangan pernah menurunkan resolusi sumber demi kecepatan kecuali pengguna eksplisit meminta `--tinggi`), mengambil subtitle bawaan (atau Whisper lokal dengan timestamp per kata bila tidak ada subtitle), dan menulis `hasil/transkrip.json` berisi segmen `{start, end, text}` dalam detik.
 3. **Baca `hasil/transkrip.json` dan cari momen terbaik sendiri.** Kriteria momen yang dicari:
    - Hook kuat di 3 detik pertama: pertanyaan, klaim mengejutkan, konflik, atau kalimat yang bikin penasaran.
    - Emosi/punchline: tawa, kaget, marah, haru, kalimat penutup yang quotable.
@@ -27,7 +27,8 @@ Kamu yang membaca skill ini adalah **otak** Clipmuse. Script tidak memilih momen
 
 5. Minta script memotong dari JSON-mu (tanpa memanggil LLM apa pun):
    `python3 clipper.py "<url-atau-file>" --dari-json hasil/pilihan.json --mode podcast`
-6. Laporkan ke pengguna apa adanya: jumlah klip, durasi, judul, skor, file di `hasil/klip-*.mp4`, dan kegagalan apa pun. **Jangan upload/publish klip ke platform mana pun tanpa perintah eksplisit pengguna.**
+6. Laporkan ke pengguna apa adanya: jumlah klip, durasi, judul, skor, file di `hasil/klip-*.mp4` (+ preview ringan `*-preview.mp4` ≤2 MB buat chat), dan kegagalan apa pun. **Jangan upload/publish klip ke platform mana pun tanpa perintah eksplisit pengguna.**
+7. **Upscale adalah langkah TERAKHIR, sesudah klip jadi** — bukan sebelum dipotong. Bila pengguna mau klip lebih tajam, jalankan ulang dengan `--upscale-colab`: script menyalin klip jadi ke `hasil/upscale-colab/` + `INSTRUKSI.md` berisi tautan notebook Colab gratis [yuvraj108c/4k-video-upscaler-colab](https://github.com/yuvraj108c/4k-video-upscaler-colab) (Real-ESRGAN). Kreditkan repo aslinya; jangan menyalin kode notebook itu ke repo ini. Urutan pipeline yang benar selalu: unduh resolusi tertinggi → cari momen → face tracking + subtitle kinetik → upscale klip jadi via Colab.
 
 ## Yang script kerjakan saat memotong
 

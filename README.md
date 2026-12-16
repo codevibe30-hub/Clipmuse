@@ -8,13 +8,14 @@ Clipmuse dirancang dipakai Muse (atau agent LLM lain) sebagai otaknya. Script `c
 
 ## Cara kerja
 
-1. **Unduh** video dari URL (yt-dlp) atau pakai file lokal.
+1. **Unduh resolusi paling tinggi** dari URL (yt-dlp `bestvideo+bestaudio`, tanpa cap resolusi; cache per id+resolusi supaya sumber lama yang lebih rendah tidak terpakai lagi) atau pakai file lokal.
 2. **Transkrip** dari subtitle bawaan video; kalau tidak ada, Whisper lokal (CPU, model kecil).
 3. **Cari momen** — mode utama: agent (Muse pengguna) membaca transkrip bertimestamp dan memilih momen terbaik sendiri (hook 3 detik pertama, emosi/punchline, insight, klip 30–60 detik), menulis JSON klip. Mode alternatif: endpoint LLM OpenAI-compatible otomatis (default muse-bridge lokal, model `mus/muse`).
 4. **Potong** pakai ffmpeg + OpenCV, dua mode:
    - `--mode podcast`: **face tracking** — wajah pembicara dideteksi per 0,5 detik, crop 9:16 bergerak halus mengikuti wajah; fallback center crop bila wajah tidak terdeteksi.
    - `--mode gamer`: gameplay ditampilkan utuh di tengah frame vertikal dengan latar blur, momen dari reaksi/teriakan/komentar.
-   - **Subtitle tipografi kinetik**: 1–3 kata per tampil mengikuti ucapan per kata, kata aktif kuning dan membesar pop (animasi ASS), font tebal, outline/shadow kuat, posisi aman dari UI platform. Audio loudnorm −14 LUFS.
+   - **Subtitle tipografi kinetik**: 1–3 kata per tampil mengikuti ucapan per kata, kata aktif kuning dan membesar pop (animasi ASS), font tebal, outline/shadow kuat, posisi aman dari UI platform. Audio loudnorm −14 LUFS. Tiap klip juga dibuatkan preview ringan 540×960 crf 23 faststart (≤2 MB) buat dikirim ke chat.
+5. **Upscale TERAKHIR (opsional)** — `--upscale-colab`: sesudah klip jadi, script menyalin klip ke `hasil/upscale-colab/` + `INSTRUKSI.md` untuk upscale via notebook Colab gratis [yuvraj108c/4k-video-upscaler-colab](https://github.com/yuvraj108c/4k-video-upscaler-colab) (Real-ESRGAN, kredit ke repo aslinya; Clipmuse hanya menautkan, tidak menyalin kodenya). Urutannya selalu: unduh resolusi tertinggi → potong momen → face tracking + subtitle kinetik → upscale klip jadi. Jangan upscale video sumber penuh.
 
 ## Syarat
 
@@ -29,7 +30,7 @@ Clipmuse dirancang dipakai Muse (atau agent LLM lain) sebagai otaknya. Script `c
 # mode utama (agent sebagai otak):
 python3 clipper.py "https://youtu.be/XXXX" --transkrip-saja --mode podcast
 #   agent membaca hasil/transkrip.json, menulis hasil/pilihan.json, lalu:
-python3 clipper.py "https://youtu.be/XXXX" --dari-json hasil/pilihan.json --mode podcast
+python3 clipper.py "https://youtu.be/XXXX" --dari-json hasil/pilihan.json --mode podcast --upscale-colab
 # mode alternatif (endpoint LLM otomatis):
 python3 clipper.py "https://youtu.be/XXXX" --klip 3 --mode gamer
 python3 clipper.py video.mp4 --klip 2 --hasil hasil/

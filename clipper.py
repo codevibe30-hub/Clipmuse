@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Clipmuse — video panjang jadi klip vertikal 9:16 bersubtitle.
 
-Pipeline: unduh (yt-dlp) -> transkrip (subtitle bawaan / Whisper lokal)
--> analisis momen (LLM OpenAI-compatible, default muse-bridge lokal)
--> potong ffmpeg (crop 9:16, subtitle gaya Shorts, loudnorm).
+Pipeline: unduh resolusi PALING TINGGI (yt-dlp bestvideo+bestaudio)
+-> transkrip (subtitle bawaan / Whisper lokal)
+-> analisis momen (agent sebagai otak / LLM OpenAI-compatible)
+-> potong ffmpeg (face tracking, crop 9:16, subtitle kinetik, loudnorm)
+-> opsional TERAKHIR: upscale klip jadi via Colab gratis (--upscale-colab).
 
 Contoh:
   python3 clipper.py "https://youtu.be/XXXX" --klip 3
@@ -30,34 +32,37 @@ def run(cmd, **kw):
     print("+", " ".join(str(c) for c in cmd)[:200], flush=True)
     return subprocess.run(cmd, check=True, **kw)
 
-def unduh(sumber, kerja: Path, maks_durasi, tinggi=1080):
-    """Return (path_video, path_subtitle_vtt|None, judul)."""
+def unduh(sumber, kerja: Path, maks_durasi, tinggi=0):
+    """Unduh resolusi PALING TINGGI (bestvideo+bestaudio, tanpa cap).
+
+    tinggi>0 hanya bila pengguna eksplisit membatasi. Nama cache menyertakan
+    id video + tinggi format terpilih, jadi sumber lama resolusi lebih rendah
+    tidak pernah terpakai lagi. Return (path_video, subtitle_vtt|None, judul).
+    """
     if not sumber.startswith("http"):
         return Path(sumber), None, Path(sumber).stem
-    if (kerja / "sumber.mp4").exists():  # cache: jangan unduh ulang
-        video = kerja / "sumber.mp4"
-        if maks_durasi and not (kerja / "sumber-trim.mp4").exists():
-            run(["ffmpeg","-y","-i",str(video),"-t",str(maks_durasi),"-c","copy",
-                 str(kerja/"sumber-trim.mp4")], capture_output=True)
-        subs = sorted(kerja.glob("sumber*.vtt"))
-        return (kerja/"sumber-trim.mp4" if maks_durasi else video), (subs[0] if subs else None), "video (cache)"
-    out = kerja / "sumber.%(ext)s"
-    cmd = ["yt-dlp", "--no-playlist", "--ignore-errors",
-           "-f", f"bv*[height<={tinggi}][vcodec^=avc]+ba/b[height<={tinggi}]",
-           "--merge-output-format", "mp4", "--write-auto-subs", "--write-subs",
-           "--sub-langs", "id.*,en.*", "--sub-format", "vtt",
-           "-o", str(out)]
-    cmd.append(sumber)
-    run(cmd)
-    video = next(kerja.glob("sumber.mp4"))
+    fmt = (f"bv*[height<={tinggi}]+ba/b[height<={tinggi}]" if tinggi else "bv*+ba/b")
+    meta = subprocess.run(
+        ["yt-dlp", "--no-playlist", "-f", fmt,
+         "--print", "%(id)s\t%(height)s\t%(title)s", sumber],
+        capture_output=True, text=True).stdout.strip().split("\t")
+    vid, tinggi_fmt, judul = (meta + ["video", "0", "video"])[:3]
+    dasar = f"sumber-{vid}-{tinggi_fmt}p"
+    video = kerja / f"{dasar}.mp4"
+    if not video.exists():
+        run(["yt-dlp", "--no-playlist", "--ignore-errors", "-f", fmt,
+             "--merge-output-format", "mp4", "--write-auto-subs", "--write-subs",
+             "--sub-langs", "id.*,en.*", "--sub-format", "vtt",
+             "-o", str(kerja / f"{dasar}.%(ext)s"), sumber])
+    else:
+        print(f"Cache sumber {tinggi_fmt}p dipakai: {video}")
     if maks_durasi:  # potong lokal; --download-sections kena 403 di sebagian video
-        potong = kerja / "sumber-trim.mp4"
-        run(["ffmpeg", "-y", "-i", str(video), "-t", str(maks_durasi),
-             "-c", "copy", str(potong)], capture_output=True)
+        potong = kerja / f"{dasar}-trim-{maks_durasi}.mp4"
+        if not potong.exists():
+            run(["ffmpeg", "-y", "-i", str(video), "-t", str(maks_durasi),
+                 "-c", "copy", str(potong)], capture_output=True)
         video = potong
-    subs = sorted(kerja.glob("sumber*.vtt"))
-    judul = subprocess.run(["yt-dlp", "--no-playlist", "--print", "%(title)s", sumber],
-                           capture_output=True, text=True).stdout.strip()
+    subs = sorted(kerja.glob(f"{dasar}*.vtt"))
     return video, (subs[0] if subs else None), judul or "video"
 
 def parse_vtt(path):
@@ -209,12 +214,13 @@ def render_tracking(video, klip, titik, ass, out):
     W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     lebar_crop = int(H * 9 / 16)
     cap.set(cv2.CAP_PROP_POS_MSEC, klip["start"] * 1000)
+    # pipe crop pada resolusi aslinya (tanpa turun resolusi dulu), baru scale
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
-         "-s", "720x1280", "-r", str(fps), "-i", "-",
+         "-s", f"{lebar_crop}x{H}", "-r", str(fps), "-i", "-",
          "-ss", str(klip["start"]), "-to", str(klip["end"]), "-i", str(video),
          "-map", "0:v", "-map", "1:a",
-         "-vf", f"scale=1080:1920,subtitles='{ass}'",
+         "-vf", f"scale=1080:1920:flags=lanczos,subtitles='{ass}'",
          "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
          "-c:v", "libx264", "-preset", "medium", "-crf", "20",
          "-c:a", "aac", "-b:a", "160k", "-shortest",
@@ -234,7 +240,7 @@ def render_tracking(video, klip, titik, ass, out):
         cx = cx_di(klip["start"] + i / fps) * W
         x0 = int(max(0, min(W - lebar_crop, cx - lebar_crop / 2)))
         potong_frame = frame[:, x0:x0 + lebar_crop]
-        ff.stdin.write(cv2.resize(potong_frame, (720, 1280)).tobytes())
+        ff.stdin.write(potong_frame.tobytes())
     cap.release(); ff.stdin.close(); ff.wait()
     return ff.returncode == 0
 
@@ -266,6 +272,50 @@ def potong(video, segs, klip, hasil: Path, nomor, mode="podcast"):
     ass.unlink(missing_ok=True)
     return out
 
+def buat_preview(klip_path: Path):
+    """Preview ringan buat chat: 540x960 crf 23 faststart, target <=2 MB."""
+    out = klip_path.with_name(klip_path.stem + "-preview.mp4")
+    for crf in ("23", "28", "32"):
+        run(["ffmpeg", "-y", "-i", str(klip_path), "-vf", "scale=540:960",
+             "-c:v", "libx264", "-preset", "medium", "-crf", crf,
+             "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(out)],
+            capture_output=True)
+        if out.stat().st_size <= 2 * 1024 * 1024:
+            break
+    return out
+
+# Upscale TERAKHIR (setelah klip jadi) via Colab gratis. Notebook-nya milik
+# yuvraj108c (repo tanpa lisensi, jadi Clipmuse hanya menautkan, tidak menyalin).
+COLAB_REPO = "https://github.com/yuvraj108c/4k-video-upscaler-colab"
+COLAB_NOTEBOOK = ("https://colab.research.google.com/github/yuvraj108c/"
+                  "4k-video-upscaler-colab/blob/main/"
+                  "4k_Video_Upscaler_Colab_(Real_ESRGAN).ipynb")
+
+def siapkan_upscale_colab(klip_files, hasil: Path):
+    """Salin klip jadi + tulis instruksi upscale Colab. Return folder-nya."""
+    import shutil
+    folder = hasil / "upscale-colab"
+    folder.mkdir(parents=True, exist_ok=True)
+    for f in klip_files:
+        shutil.copy2(f, folder / Path(f).name)
+    (folder / "INSTRUKSI.md").write_text(f"""# Upscale klip via Colab gratis (langkah TERAKHIR)
+
+Upscale dilakukan paling akhir, sesudah klip jadi — jangan upscale video
+sumber penuh (buang waktu, yang dibutuhkan hanya klipnya).
+
+Notebook: [4k Video Upscaler Colab (Real-ESRGAN)]({COLAB_NOTEBOOK})
+Repo asli: {COLAB_REPO} — kredit penuh ke yuvraj108c; Clipmuse hanya
+menautkan notebook-nya, tidak menyalin kodenya.
+
+1. Buka tautan notebook di atas (butuh akun Google; pakai runtime GPU gratis).
+2. Jalankan sel-selnya berurutan sesuai petunjuk notebook.
+3. Saat diminta upload, unggah file klip dari folder ini satu per satu.
+4. Pilih model RealESRGAN_x4plus (video nyata) dan unduh hasil upscale-nya.
+5. Simpan hasil unduhan; itulah file final siap upload.
+""")
+    print(f"Upscale Colab siap: {folder} (buka {COLAB_NOTEBOOK})")
+    return folder
+
 def main():
     ap = argparse.ArgumentParser(description="Video panjang -> klip Shorts 9:16 bersubtitle")
     ap.add_argument("sumber", help="URL YouTube atau path file video lokal")
@@ -273,7 +323,11 @@ def main():
     ap.add_argument("--mode", choices=["podcast", "gamer"], default="podcast",
                     help="podcast: face tracking pembicara; gamer: gameplay utuh + latar blur")
     ap.add_argument("--hasil", default="hasil", help="folder keluaran")
-    ap.add_argument("--tinggi", type=int, default=1080, help="resolusi unduhan maks")
+    ap.add_argument("--tinggi", type=int, default=0,
+                    help="batasi tinggi unduhan (default 0 = resolusi paling tinggi)")
+    ap.add_argument("--upscale-colab", action="store_true",
+                    help="langkah terakhir: siapkan klip jadi + instruksi upscale "
+                         "via Colab gratis (yuvraj108c/4k-video-upscaler-colab)")
     ap.add_argument("--transkrip-saja", action="store_true",
                     help="mode agent-otak: unduh+transkrip saja, tulis hasil/transkrip.json lalu berhenti")
     ap.add_argument("--dari-json", metavar="FILE",
@@ -304,10 +358,18 @@ def main():
     else:
         pilihan = analisis(segs, args.klip, args.mode)
     laporan = {"sumber": args.sumber, "judul_sumber": judul, "klip": []}
+    klip_files = []
     for i, k in enumerate(pilihan, 1):
         out = potong(video, segs, k, hasil, i, args.mode)
-        print(f"Klip {i}: {k['start']:.0f}-{k['end']:.0f}s skor {k.get('skor')} -> {out}")
-        laporan["klip"].append({**k, "file": str(out)})
+        preview = buat_preview(out)
+        print(f"Klip {i}: {k['start']:.0f}-{k['end']:.0f}s skor {k.get('skor')} -> {out} "
+              f"(preview {preview.stat().st_size/1024:.0f} KB)")
+        laporan["klip"].append({**k, "file": str(out), "preview": str(preview)})
+        klip_files.append(out)
+    if args.upscale_colab:
+        folder = siapkan_upscale_colab(klip_files, hasil)
+        laporan["upscale_colab"] = {"folder": str(folder), "notebook": COLAB_NOTEBOOK,
+                                     "repo": COLAB_REPO}
     (hasil / "laporan.json").write_text(json.dumps(laporan, indent=2, ensure_ascii=False))
     print(f"Selesai. Laporan: {hasil/'laporan.json'}")
 
