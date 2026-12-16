@@ -35,9 +35,11 @@ jobs:
       - name: Unduh Real-ESRGAN-ncnn-vulkan (xinntao, gratis)
         run: |
           curl -L -o realesrgan.zip https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/download/v0.2.0/realesrgan-ncnn-vulkan-v0.2.0-ubuntu.zip
-          unzip -q realesrgan.zip -d realesrgan
+          unzip -q realesrgan.zip -d realesrgan-unzip
+          BIN=$(find realesrgan-unzip -name realesrgan-ncnn-vulkan -type f | head -1)
+          cp -r "$(dirname "$BIN")" realesrgan
           chmod +x realesrgan/realesrgan-ncnn-vulkan
-          ls realesrgan
+          ls realesrgan realesrgan/models | head -30
 
       - name: Unduh klip
         run: |
