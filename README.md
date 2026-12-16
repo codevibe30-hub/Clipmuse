@@ -57,3 +57,12 @@ Salin `.env.example` jadi `.env`, isi endpointmu. `.env` tidak pernah di-commit.
 - Hormati hak cipta video sumber; alat ini untuk konten sendiri / yang berizin.
 
 Lisensi MIT.
+
+
+## Upscale di GitHub Actions
+
+Klip jadi bisa di-upscale 2x gratis di runner GitHub (Real-ESRGAN-ncnn-vulkan,
+CPU) lewat workflow `upscale.yml`: picu dari tab Actions atau
+`gh workflow run upscale.yml -f video_url=<url-klip> -f scale=2`, lalu unduh
+artifact `klip-upscale-2x`. Detail langkah untuk agent ada di SKILL.md.
+Upscale selalu langkah terakhir, sesudah klip dipotong.
