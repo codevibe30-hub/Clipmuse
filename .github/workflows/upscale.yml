@@ -147,7 +147,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           ls shards | wc -l
           MID=$(ls shards/*.png | sed -n '125p')
-          MEAN=$(ffmpeg -v info -i "$MID" -vf signalstats -f null - 2>&1 | grep -o 'YAVG:[0-9.]*' | tail -1 | cut -d: -f2)
+          MEAN=$(ffmpeg -v info -i "$MID" -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG" -f null - 2>&1 | grep -o 'YAVG=[0-9.]*' | tail -1 | cut -d= -f2)
           echo "YAVG frame tengah: $MEAN"
           awk -v m="$MEAN" 'BEGIN{exit !(m>5)}' || { echo "FRAME HITAM - upscale gagal"; exit 1; }
           ffmpeg -y -v error -framerate "${{ needs.siapkan.outputs.fps }}" -i shards/frame_%06d.png -i bahan/audio.m4a \
