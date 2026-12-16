@@ -1,0 +1,3 @@
+yt-dlp
+opencv-python-headless  # face tracking mode podcast (opsional)
+faster-whisper  # transkrip bila video tanpa subtitle (opsional)
